@@ -38,7 +38,7 @@ function convertDocument(doc:LyricDocument|undefined,mode:LyricChineseMode):Lyri
 }
 export function Lyrics({services,track,font,presentation,visibleLines,chrome=true,chromeOnly=false,openRequest=0}:{services:Services;track:Track;font?:string;presentation?:'am'|'immersive'|'photo'|'stage'|'am2'|'wave'|'classicFull';visibleLines?:number;chrome?:boolean;chromeOnly?:boolean;openRequest?:number}){
   const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
-  const state=useSyncExternalStore(services.playback.controller.subscribe,services.playback.controller.getSnapshot);
+  const state=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   const preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
   useSyncExternalStore(services.library.subscribe,services.library.getSnapshot);
   const choice=services.library.lyricChoiceFor(track),signature=lyricSignature(track);
@@ -69,15 +69,33 @@ export function Lyrics({services,track,font,presentation,visibleLines,chrome=tru
   const rawDocument=variant>=0?result?.variants[variant]?.document:result?.document;
   const document=useMemo(()=>convertDocument(rawDocument,preferences.lyricChineseMode),[rawDocument,preferences.lyricChineseMode]);
   const stageLines=useMemo(()=>document&&presentation==='stage'?buildStageTimeline(document,state.duration*1000):[],[document,presentation,state.duration]);
-  const stageGroup=activeStageGroup(stageLines,state.position*1000,offset);
-  const active=document?activeLyric(document.lines,state.position*1000,offset):-1;
-  const displayActive=document?displayLyricIndex(document.lines,state.position*1000,offset):-1;
+  // Only re-render when the active lyric index or stage group actually changes (not on every 250ms tick).
+  const cursorKey=useSyncExternalStore(
+    services.playback.controller.subscribe,
+    ()=>{
+      if(!document||chromeOnly&&!expanded)return '-1:-1:';
+      const posMs=services.playback.controller.getSnapshot().position*1000;
+      const a=activeLyric(document.lines,posMs,offset);
+      const d=displayLyricIndex(document.lines,posMs,offset);
+      const sg=presentation==='stage'?activeStageGroup(stageLines,posMs,offset)?.id??'':'';
+      return `${a}:${d}:${sg}`;
+    },
+  );
+  const livePosSec=services.playback.controller.getSnapshot().position;
+  const stageGroup=presentation==='stage'?activeStageGroup(stageLines,livePosSec*1000,offset):undefined;
+  const [activeStr,displayStr]=cursorKey.split(':');
+  const active=Number(activeStr??-1);
+  const displayActive=Number(displayStr??-1);
   const {fontScale:systemFontScale}=useWindowDimensions();
   const fullPage=presentation==='am'||presentation==='am2'||presentation==='photo'||presentation==='classicFull',alignStart=(presentation==='am'||presentation==='photo')&&systemFontScale>1.8;
   const count=visibleLines??(presentation==='am'||presentation==='wave'?3:presentation?2:4),firstVisible=Math.max(0,displayActive-(count===1?0:1));
   useEffect(()=>{if(expanded&&displayActive>=0)list.current?.scrollToIndex({index:displayActive,animated:true,viewPosition:.45});},[displayActive,expanded]);
   const size=(presentation==='stage'?84:presentation==='am'?21:presentation==='am2'?24:presentation==='photo'?22:presentation==='classicFull'?19:presentation==='wave'?17:presentation?20:19)*preferences.fontScale;
   const style=preferences.lyricStyle;
+  const effectiveFullStyle=useMemo(
+    ()=>presentation==='photo'?{...style,blur:Math.max(style.blur,1.8),spacing:Math.max(style.spacing,11)}:presentation==='classicFull'?{...style,blur:0,spacing:Math.max(style.spacing,10)}:style,
+    [presentation,style],
+  );
   const showTrans=style.showTranslation!==false,showRoma=style.showRomanization!==false,secScale=style.secondaryScale??1;
   const auxiliaryFont={fontFamily:font,fontSize:Math.round(14*secScale),lineHeight:Math.ceil(14*secScale*style.lineHeight)};
   const classicLight=presentation==='classicFull'&&theme.mode==='light';
@@ -98,20 +116,20 @@ export function Lyrics({services,track,font,presentation,visibleLines,chrome=tru
     {(result?.variants.length??0)>1&&<View style={{flexDirection:'row',gap:10,flexWrap:'wrap'}}>{result!.variants.map((item,index)=><Pressable key={index} onPress={()=>setVariant(index)}><Text style={{color:variant===index?theme.color('#D9F49B'):theme.color('#959EAC')}}>{item.label}</Text></Pressable>)}</View>}
     {document?.synced&&!presentation&&<Pressable accessibilityRole="button" onPress={()=>setExpanded(true)}><Text style={{color:theme.color('#D9F49B')}}>全部歌词 · 双击行定位，长按打开设置</Text></Pressable>}
     {fullPage&&document?.synced&&!expanded&&<View style={{flex:1}}>
-      <AM2LyricRows alignStart={alignStart} testID={presentation==='photo'?'photo-lyrics-list':presentation==='am'?'am-lyrics-list':presentation==='classicFull'?'classic-full-lyrics-list':'am2-lyrics-list'} services={services} lines={document.lines} active={displayActive} singingIndex={active} center={center} font={font} size={size} offset={offset} style={presentation==='photo'?{...style,blur:Math.max(style.blur,1.8),spacing:Math.max(style.spacing,11)}:presentation==='classicFull'?{...style,blur:0,spacing:Math.max(style.spacing,10)}:style} activeColor={activeColor} inactiveColor={inactiveColor} activeBoost={presentation==='classicFull'?3.5:presentation==='photo'?2:0} anchor={presentation==='classicFull'?.42:presentation==='photo'?.38:.35} rate={preferences.rate} seek={seek} openSettings={openAllLyrics} footer={presentation!=='am'&&presentation!=='photo'&&presentation!=='classicFull'}/>
+      <AM2LyricRows alignStart={alignStart} testID={presentation==='photo'?'photo-lyrics-list':presentation==='am'?'am-lyrics-list':presentation==='classicFull'?'classic-full-lyrics-list':'am2-lyrics-list'} services={services} lines={document.lines} active={displayActive} singingIndex={active} center={center} font={font} size={size} offset={offset} style={effectiveFullStyle} activeColor={activeColor} inactiveColor={inactiveColor} activeBoost={presentation==='classicFull'?3.5:presentation==='photo'?2:0} anchor={presentation==='classicFull'?.42:presentation==='photo'?.38:.35} rate={preferences.rate} seek={seek} openSettings={openAllLyrics} footer={presentation!=='am'&&presentation!=='photo'&&presentation!=='classicFull'}/>
     </View>}
     {presentation==='stage'&&document?.synced&&!expanded&&<View testID="lyric-stage" style={{flex:1}}>
-      <StageLyricRows services={services} lines={document.lines} group={stageGroup} font={font} offset={offset} size={size} activeColor={activeColor} inactiveColor="rgba(255,255,255,0.16)" seek={seek} openSettings={openAllLyrics} playing={state.intent==='playing'&&!state.buffering} position={state.position*1000-offset} rate={preferences.rate} stageStyle={preferences.stageStyle}/>
+      <StageLyricRows services={services} lines={document.lines} group={stageGroup} font={font} offset={offset} size={size} activeColor={activeColor} inactiveColor="rgba(255,255,255,0.16)" seek={seek} openSettings={openAllLyrics} playing={state.intent==='playing'&&!state.buffering} position={livePosSec*1000-offset} rate={preferences.rate} stageStyle={preferences.stageStyle}/>
     </View>}
         {presentation!=='stage'&&!fullPage&&document?.synced&&!expanded&&document.lines.slice(firstVisible,firstVisible+count).map((item,index)=>{
-      const actual=firstVisible+index,time=state.position*1000-offset,singing=time>=item.startMs&&(item.endMs===undefined||time<item.endMs);
+      const actual=firstVisible+index,time=livePosSec*1000-offset,singing=time>=item.startMs&&(item.endMs===undefined||time<item.endMs);
       const isWave=presentation==='wave',isImmersive=presentation==='immersive',live=actual===displayActive||!!item.background&&singing;
       const dist=displayActive>=0?Math.abs(actual-displayActive):index;
       const rowOpacity=item.background?.65:isImmersive?(live?1:dist<=1?.65:.36):1;
       // Give every row a stable Pressable owner. Replacing an inline onPress
       // while the first seek realigns a FlatList can cancel the second tap.
       return <LyricGesture key={actual} accessibilityRole="button" accessibilityLabel={lyricSpokenText(item)} onTap={now=>seek(item.startMs,actual,now)} onLongPress={()=>setExpanded(true)} accessibilityHint="双击歌词定位，长按歌词设置" style={{paddingVertical:isWave||isImmersive?4:item.background?4:count===1?0:style.spacing,opacity:rowOpacity}}>
-        <NativeLyricLine line={live?item:inactiveLyric(item)} position={live?state.position*1000-offset:0} playing={live&&actual===active&&state.intent==='playing'&&!state.buffering} rate={preferences.rate} size={isWave&&live?size+1.5:isImmersive&&live?size+1:size} font={font} fontURI={services.fonts.selectedURI()} color={live?activeColor:inactiveColor} center={center} maxLines={isWave||isImmersive?1:undefined} lineHeight={isWave||isImmersive?1.35:style.lineHeight} blur={live?0:style.blur} emphasis={style.emphasis} weight={isWave||isImmersive?(live?'700':'500'):undefined}/>
+        <NativeLyricLine line={live?item:inactiveLyric(item)} position={live?livePosSec*1000-offset:0} playing={live&&actual===active&&state.intent==='playing'&&!state.buffering} rate={preferences.rate} size={isWave&&live?size+1.5:isImmersive&&live?size+1:size} font={font} fontURI={services.fonts.selectedURI()} color={live?activeColor:inactiveColor} center={center} maxLines={isWave||isImmersive?1:undefined} lineHeight={isWave||isImmersive?1.35:style.lineHeight} blur={live?0:style.blur} emphasis={style.emphasis} weight={isWave||isImmersive?(live?'700':'500'):undefined}/>
         {!isWave&&!isImmersive&&showTrans&&item.translation&&<LyricText style={{...auxiliaryFont,color:theme.color('#BFC8D9')}}>{item.translation}</LyricText>}{!isWave&&!isImmersive&&showRoma&&item.romanization&&<LyricText style={{...auxiliaryFont,fontSize:Math.round(13*secScale),color:theme.color('#959EAC')}}>{item.romanization}</LyricText>}
       </LyricGesture>;
     })}
@@ -143,7 +161,7 @@ export function Lyrics({services,track,font,presentation,visibleLines,chrome=tru
           {document?.synced&&<FlatList testID="full-lyrics-list" style={{flex:1}} ref={list} data={document?.lines??[]} extraData={[displayActive,active,font,size,state.intent,offset,seekRevision,preferences.lyricChineseMode,preferences.rate,showTrans,showRoma,secScale]} keyExtractor={(_,index)=>String(index)} initialNumToRender={8} windowSize={5}
             onScrollToIndexFailed={info=>list.current?.scrollToOffset({offset:info.averageItemLength*info.index,animated:false})}
             renderItem={({item,index})=><LyricGesture accessibilityRole="button" accessibilityLabel={`定位歌词：${lyricSpokenText(item)}`} onTap={time=>seek(item.startMs,index,time)} accessibilityHint="双击歌词定位" style={{paddingVertical:style.spacing}}>
-              <View><NativeLyricLine line={index===displayActive?item:inactiveLyric(item)} position={index===displayActive?state.position*1000-offset:0} playing={index===active&&state.intent==='playing'&&!state.buffering} rate={preferences.rate} size={18*preferences.fontScale} font={font} fontURI={services.fonts.selectedURI()} color={index===displayActive?s.accent:s.muted} center={center} lineHeight={style.lineHeight} blur={index===displayActive?0:style.blur} emphasis={style.emphasis}/></View>{showTrans&&item.translation&&<LyricText style={{...auxiliaryFont,color:s.muted}}>{item.translation}</LyricText>}{showRoma&&item.romanization&&<LyricText style={{...auxiliaryFont,color:s.subtle}}>{item.romanization}</LyricText>}
+              <View><NativeLyricLine line={index===displayActive?item:inactiveLyric(item)} position={index===displayActive?livePosSec*1000-offset:0} playing={index===active&&state.intent==='playing'&&!state.buffering} rate={preferences.rate} size={18*preferences.fontScale} font={font} fontURI={services.fonts.selectedURI()} color={index===displayActive?s.accent:s.muted} center={center} lineHeight={style.lineHeight} blur={index===displayActive?0:style.blur} emphasis={style.emphasis}/></View>{showTrans&&item.translation&&<LyricText style={{...auxiliaryFont,color:s.muted}}>{item.translation}</LyricText>}{showRoma&&item.romanization&&<LyricText style={{...auxiliaryFont,color:s.subtle}}>{item.romanization}</LyricText>}
             </LyricGesture>} showsVerticalScrollIndicator={false}/>}
         </View>}
       </View>
@@ -189,8 +207,16 @@ const StageLyricRows=memo(function StageLyricRows({services,lines,group,font,off
   return <FlatList testID="lyric-stage-list" ref={list} data={lines} extraData={[active,group?.line.text,size,font,position,playing,rate,activeColor,stageStyle]} keyExtractor={lyricRowKey} initialNumToRender={8} windowSize={5} renderItem={render} onScrollToIndexFailed={info=>list.current?.scrollToOffset({offset:info.averageItemLength*info.index,animated:false})} contentContainerStyle={{paddingTop:largeText?24:206,paddingBottom:24}} showsVerticalScrollIndicator={false}/>;
 });
 function AM2ActiveLyric({services,line,center,offset,size,font,color,style,rate=1,singing=true,weight}:{services:Services;line:LyricLine;center:boolean;offset:number;size:number;font?:string;color:string;style:LyricStyle;rate?:number;singing?:boolean;weight?:'500'|'600'|'700'|'800'|'900'}){
-  const playback=useSyncExternalStore(services.playback.controller.subscribe,services.playback.controller.getSnapshot);
-  return <NativeLyricLine line={line} position={playback.position*1000-offset} playing={singing&&playback.intent==='playing'&&!playback.buffering} rate={rate} center={center} size={size} font={font} fontURI={services.fonts.selectedURI()} color={color} lineHeight={style.lineHeight} emphasis={style.emphasis} weight={weight}/>;
+  const hasTimed=Boolean(line.words?.length||line.timedCues?.length);
+  const playback=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
+  // Native CADisplayLink/Choreographer drives smooth 30fps word sweep locally;
+  // only push a periodic drift anchor every ~2s (and immediately on seek/play/pause/line change).
+  useSyncExternalStore(
+    services.playback.controller.subscribe,
+    ()=>hasTimed?Math.floor(services.playback.controller.getSnapshot().position/2):0,
+  );
+  const livePos=hasTimed?services.playback.controller.getSnapshot().position*1000-offset:0;
+  return <NativeLyricLine line={line} position={livePos} playing={singing&&playback.intent==='playing'&&!playback.buffering} rate={rate} center={center} size={size} font={font} fontURI={services.fonts.selectedURI()} color={color} lineHeight={style.lineHeight} emphasis={style.emphasis} weight={weight}/>;
 }
 
 const NativeLyricGesture=requireNativeView<ViewProps&{onDoubleTap?:()=>void;onLongPress?:()=>void}>('NexusNative','LyricGesture');
@@ -234,14 +260,26 @@ export function useLyricDocument(services:Services,track:Track){
 // diagnostic source/offset chrome inside the composition.
 export function ClassicLyrics({services,track,font,visibleLines=3,onOpenSettings}:{services:Services;track:Track;font?:string;visibleLines?:number;onOpenSettings?:()=>void}){
   const theme=useTheme();
-  const state=useSyncExternalStore(services.playback.controller.subscribe,services.playback.controller.getSnapshot);
+  const state=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   const preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
   const {value,error,retry}=useLyricDocument(services,track);
   const document=useMemo(()=>convertDocument(value?.document,preferences.lyricChineseMode),[value?.document,preferences.lyricChineseMode]);
   const key=trackKey(track.origin);
   const offset=lyricOffset(preferences.lyricOffsetMs,preferences.lyricOffsets,key);
-  const active=document?activeLyric(document.lines,state.position*1000,offset):-1;
-  const displayActive=document?displayLyricIndex(document.lines,state.position*1000,offset):-1;
+  const cursorKey=useSyncExternalStore(
+    services.playback.controller.subscribe,
+    ()=>{
+      if(!document?.synced)return '-1:-1';
+      const posMs=services.playback.controller.getSnapshot().position*1000;
+      const a=activeLyric(document.lines,posMs,offset);
+      const d=displayLyricIndex(document.lines,posMs,offset);
+      return `${a}:${d}`;
+    },
+  );
+  const livePosSec=services.playback.controller.getSnapshot().position;
+  const [activeStr,displayStr]=cursorKey.split(':');
+  const active=Number(activeStr??-1);
+  const displayActive=Number(displayStr??-1);
   // IMG_4854 keeps ~35pt between classic lyric baselines; the shared lyric style
   // default (1.5) is too tight for that composition.
   const style=preferences.lyricStyle,lineHeight=classicLyricRow(false,preferences.fontScale,style.lineHeight).height;
@@ -259,7 +297,7 @@ export function ClassicLyrics({services,track,font,visibleLines=3,onOpenSettings
     {!error&&!value&&<Text style={{textAlign:'center',color:theme.palette.secondary,fontSize:13}}>正在获取歌词…</Text>}
     {!error&&value&&!document?.lines.length&&!document?.plain.length&&<Text style={{textAlign:'center',color:theme.palette.secondary,fontSize:13}}>暂无歌词</Text>}
     {document?.synced&&document.lines.slice(first,first+visibleLines).map((item,index)=>{
-      const actual=first+index,now=state.position*1000-offset,singing=now>=item.startMs&&(item.endMs===undefined||now<item.endMs);
+      const actual=first+index,now=livePosSec*1000-offset,singing=now>=item.startMs&&(item.endMs===undefined||now<item.endMs);
       const live=actual===displayActive||!!item.background&&singing,row=classicLyricRow(live,preferences.fontScale,style.lineHeight);
       return <LyricGesture key={actual} accessibilityRole="button" accessibilityLabel={lyricSpokenText(item)} accessibilityHint="双击歌词定位，长按打开歌词设置" onTap={time=>tap(item.startMs,actual,time)} onLongPress={onOpenSettings} style={{minHeight:lineHeight,justifyContent:'center'}}>
         <NativeLyricLine line={live?item:inactiveLyric(item)} position={live?now:0} playing={live&&(actual===active||!!item.background&&singing)&&state.intent==='playing'&&!state.buffering} rate={preferences.rate} center size={row.size} font={font} fontURI={services.fonts.selectedURI()} color={live?(theme.mode==='dark'?'#FFFFFF':classicInk.text):(theme.mode==='dark'?'rgba(255,255,255,0.48)':classicInk.lyricInactive)} maxLines={1} lineHeight={row.lineHeight} emphasis={style.emphasis} weight={row.weight} embolden={row.embolden}/>

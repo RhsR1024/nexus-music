@@ -52,7 +52,7 @@ function QueueRow({entry,index,services,tone='auto',locked=false}:{entry:QueueEn
   </Animated.View>;
 }
 export function QueueView({services,compact=false,onOpen}:{services:Services;compact?:boolean;onOpen?:()=>void}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),state=useSyncExternalStore(services.playback.controller.subscribe,services.playback.controller.getSnapshot),[open,setOpen]=useState(false);
+  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),state=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot),[open,setOpen]=useState(false);
   return <><Pressable testID={compact?"mini-action-queue":undefined} accessibilityRole="button" accessibilityLabel={compact?"播放队列":`完整队列与拖动排序 · ${state.queue.entries.length} 首`} onPress={()=>onOpen?onOpen():setOpen(true)} style={compact?{minWidth:40,minHeight:44,alignItems:"center",justifyContent:"center"}:{minHeight:50,paddingHorizontal:16,paddingVertical:12,backgroundColor:s.accentSoft,borderWidth:1,borderColor:s.accent+'33',borderRadius:16,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10}}>
     {compact?<MaterialCommunityIcons name="playlist-music" size={22} color={s.ink}/>:<>
       <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
@@ -67,7 +67,7 @@ export function QueueView({services,compact=false,onOpen}:{services:Services;com
 }
 
 export function QueuePanel({services,onClose,tone='auto',inSheet=false}:{services:Services;onClose?:()=>void;tone?:'auto'|'dark';inSheet?:boolean}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),insets=useSafeAreaInsets(),state=useSyncExternalStore(services.playback.controller.subscribe,services.playback.controller.getSnapshot);
+  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),insets=useSafeAreaInsets(),state=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   const preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
   const list=useRef<FlatList<QueueEntry>>(null);
   const colors=queueColors(theme,tone);

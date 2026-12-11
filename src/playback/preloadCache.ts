@@ -133,7 +133,7 @@ export function startPreloadCoordinator(options: PreloadOptions) {
     })();
   };
 
-  const unsubscribe = options.controller.subscribe(schedule);
+  const unsubscribe = (options.controller.subscribeMeta ?? options.controller.subscribe)(schedule);
   return {
     invalidate() {
       lastTriggerKey = '';

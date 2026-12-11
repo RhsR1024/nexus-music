@@ -20,7 +20,7 @@ const bluetoothLyricOrders:readonly [BluetoothLyricsOrder,string][]=[['lyric-fir
 export function PlaybackSettings({services}:{services:Services}) {
   const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance),settings=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot),sleep=useSyncExternalStore(services.playback.sleep.subscribe,services.playback.sleep.getSnapshot);
   const [minutes,setMinutes]=useState('30'),[now,setNow]=useState(Date.now()),[error,setError]=useState('');
-  const state=useSyncExternalStore(services.playback.controller.subscribe,services.playback.controller.getSnapshot);
+  const state=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   useEffect(()=>{if(sleep.mode!=='duration')return;setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[sleep]);
   const set=(seconds:number,finish=false)=>{void services.playback.sleep.set(seconds,finish).then(()=>setError('')).catch(()=>setError('定时设置未保存，请重试'));};
   const update=(patch:Parameters<typeof services.preferences.update>[0],msg='设置未保存，请重试')=>{setError('');void services.preferences.update(patch).catch(()=>setError(msg));};

@@ -557,6 +557,8 @@ final class NexusLocalCanvasView: ExpoView, WKScriptMessageHandler, WKNavigation
   var assetsJson = ""
   var stateJson = "{}"
 
+  private var appResigning = false
+
   required init(appContext: AppContext? = nil) {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
@@ -574,11 +576,31 @@ final class NexusLocalCanvasView: ExpoView, WKScriptMessageHandler, WKNavigation
     web.navigationDelegate = self
     ucc.add(WeakScriptMessageProxy(self), name: "NexusCanvas")
     addSubview(web)
+    let center = NotificationCenter.default
+    for name in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification, UIApplication.didBecomeActiveNotification] {
+      center.addObserver(self, selector: #selector(handleLifecycle(_:)), name: name, object: nil)
+    }
   }
 
   deinit {
+    NotificationCenter.default.removeObserver(self)
     web.configuration.userContentController.removeScriptMessageHandler(forName: "NexusCanvas")
     web.stopLoading()
+  }
+
+  @objc private func handleLifecycle(_ note: Notification) {
+    if note.name == UIApplication.willResignActiveNotification || note.name == UIApplication.didEnterBackgroundNotification {
+      appResigning = true
+      syncCanvasPaused(paused: true)
+    } else if note.name == UIApplication.didBecomeActiveNotification {
+      appResigning = false
+      syncCanvasPaused(paused: window == nil)
+    }
+  }
+
+  private func syncCanvasPaused(paused: Bool) {
+    guard loaded else { return }
+    web.evaluateJavaScript("window.nexusCanvas && window.nexusCanvas.setPaused && window.nexusCanvas.setPaused(\(paused ? "true" : "false"));", completionHandler: nil)
   }
 
   override func willMove(toWindow newWindow: UIWindow?) {
@@ -586,7 +608,7 @@ final class NexusLocalCanvasView: ExpoView, WKScriptMessageHandler, WKNavigation
     if newWindow == nil {
       // Stop any rAF animation loop immediately when switching away from Canvas skins.
       web.evaluateJavaScript("window.nexusCanvas && window.nexusCanvas.setPaused && window.nexusCanvas.setPaused(true);", completionHandler: nil)
-    } else if loaded {
+    } else if loaded && !appResigning && UIApplication.shared.applicationState == .active {
       web.evaluateJavaScript("window.nexusCanvas && window.nexusCanvas.setPaused && window.nexusCanvas.setPaused(false);", completionHandler: nil)
     }
   }
@@ -628,6 +650,9 @@ final class NexusLocalCanvasView: ExpoView, WKScriptMessageHandler, WKNavigation
     appliedState = ""
     pushAssetsIfNeeded()
     pushStateIfNeeded()
+    if window == nil || appResigning || UIApplication.shared.applicationState != .active {
+      syncCanvasPaused(paused: true)
+    }
   }
 
   func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {

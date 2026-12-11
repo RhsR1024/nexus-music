@@ -16,7 +16,7 @@ export function SimilarSongs({services,track,onBack,onSelect,renderSongActions,b
   const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
   const session=useMemo(()=>new SimilarSongsSession(services.similarSongs),[services]),state=useSyncExternalStore(session.subscribe,session.getSnapshot),[menu,setMenu]=useState<Track|null>(null);
   const key=trackKey(track.origin),list=useRef<FlatList<Track>>(null),epoch=useRef(0),[query,setQuery]=useState(''),[busy,setBusy]=useState(false),[actionError,setActionError]=useState('');
-  const playback=useSyncExternalStore(services.playback.controller.subscribe,services.playback.controller.getSnapshot),current=playback.queue.entries.find(entry=>entry.id===playback.queue.currentId)?.track;
+  const playback=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot),current=playback.queue.entries.find(entry=>entry.id===playback.queue.currentId)?.track;
   const normalized=query.trim().toLocaleLowerCase(),visible=state.items.filter(item=>!normalized||`${item.title} ${item.artist}`.toLocaleLowerCase().includes(normalized)),currentIndex=current?visible.findIndex(item=>trackKey(item.origin)===trackKey(current.origin)):-1;
   const select=(index:number)=>{if(!busy){epoch.current++;session.cancel();onSelect(state.items,index);}};
   const shuffle=async()=>{const owner=epoch.current,items=state.items;setBusy(true);setActionError('');try{await services.preferences.update({repeat:'off',shuffle:true});if(epoch.current===owner)onSelect(items,0);}catch{if(epoch.current===owner)setActionError('随机模式未能保存，请重试。');}finally{if(epoch.current===owner)setBusy(false);}};

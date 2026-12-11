@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
+import { Animated, AppState, Easing, Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { trackKey, type Track } from '../domain/track.ts';
 import { displayLyricIndex, lyricLineProgress, lyricSpokenText } from '../lyrics/parser.ts';
 import { lyricOffset } from '../lyrics/settings.ts';
 import { convertLyricScript } from '../lyrics/chineseScript.ts';
+import { usePresentationVisible } from './AdaptiveModal.tsx';
 import { Lyrics, useLyricDocument } from './Lyrics.tsx';
 import { Text } from './Typography.tsx';
 
@@ -55,8 +56,14 @@ export function StagePlayer({
   onLyricSource?: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const presented = usePresentationVisible();
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', next => setForeground(next === 'active'));
+    return () => sub.remove();
+  }, []);
   const prefs = useSyncExternalStore(services.preferences.subscribe, services.preferences.getSnapshot);
-  const playback = useSyncExternalStore(services.playback.controller.subscribe, services.playback.controller.getSnapshot);
+  const playback = useSyncExternalStore(services.playback.controller.subscribeMeta, services.playback.controller.getMetaSnapshot);
   const [choosing, setChoosing] = useState(false);
   const [chromeVisible, setChromeVisible] = useState(true);
   const [error, setError] = useState('');
@@ -66,37 +73,63 @@ export function StagePlayer({
   const { width, fontScale } = useWindowDimensions();
   const largeText = fontScale > 1.4;
 
-  // High-frequency local clock for smooth 60fps word/char sweep between 500ms native progress ticks
-  const [smoothMs, setSmoothMs] = useState(playback.position * 1000);
-  const anchorRef = useRef({ posMs: playback.position * 1000, clock: Date.now() });
-  useEffect(() => {
-    anchorRef.current = { posMs: playback.position * 1000, clock: Date.now() };
-    setSmoothMs(playback.position * 1000);
-  }, [playback.position, playback.queue.currentId]);
-
-  useEffect(() => {
-    if (playback.phase !== 'ready' || playback.intent !== 'playing' || playback.buffering || playback.duration <= 0) return;
-    let raf = 0;
-    const tick = () => {
-      const elapsed = Math.min(300, Math.max(0, (Date.now() - anchorRef.current.clock) * prefs.rate));
-      setSmoothMs(anchorRef.current.posMs + elapsed);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [playback.phase, playback.intent, playback.buffering, playback.duration, prefs.rate]);
-
   const key = trackKey(lyricTrack.origin);
   const offset = lyricOffset(prefs.lyricOffsetMs, prefs.lyricOffsets, key);
-  const effectiveMs = smoothMs - offset;
 
-  const activeIdx = useMemo(() => {
-    if (!doc?.synced || !doc.lines.length) return -1;
-    return displayLyricIndex(doc.lines, smoothMs, offset);
-  }, [doc, smoothMs, offset]);
+  const computeStageFrame = (posMs: number) => {
+    const idx = doc?.synced && doc.lines.length ? displayLyricIndex(doc.lines, posMs, offset) : -1;
+    const line = idx >= 0 && doc?.synced ? doc.lines[idx] : undefined;
+    const next = idx >= 0 && doc?.synced ? doc.lines[idx + 1] : undefined;
+    const text = line
+      ? convertLyricScript(lyricSpokenText(line), prefs.lyricChineseMode)
+      : doc?.synced && doc.lines[0]
+        ? convertLyricScript(lyricSpokenText(doc.lines[0]), prefs.lyricChineseMode)
+        : doc?.plain?.length
+          ? convertLyricScript(doc.plain[0]!, prefs.lyricChineseMode)
+          : track.title;
+    const charLen = Array.from(text).length;
+    const sweep = line ? lyricLineProgress(line, posMs - offset, next?.startMs) : 1;
+    const litExact = sweep * charLen;
+    const full = Math.floor(litExact);
+    const litChars = full + (litExact - full > 0.35 ? 1 : 0);
+    return { activeIdx: idx, litChars };
+  };
 
+  // Re-render StagePlayer ONLY when the active line or discrete lit-character count changes
+  // (instead of calling React setState at 60fps in requestAnimationFrame).
+  const initialPosMs = services.playback.controller.getSnapshot().position * 1000;
+  const [stageFrame, setStageFrame] = useState(() => computeStageFrame(initialPosMs));
+  const anchorRef = useRef({ posMs: initialPosMs, clock: Date.now() });
+  const frameFnRef = useRef(computeStageFrame);
+  frameFnRef.current = computeStageFrame;
+
+  const commitFrame = (posMs: number) => {
+    const next = frameFnRef.current(posMs);
+    setStageFrame(prev => (prev.activeIdx === next.activeIdx && prev.litChars === next.litChars ? prev : next));
+  };
+
+  useEffect(() => {
+    const posMs = services.playback.controller.getSnapshot().position * 1000;
+    anchorRef.current = { posMs, clock: Date.now() };
+    commitFrame(posMs);
+    return services.playback.controller.subscribe(() => {
+      const latestMs = services.playback.controller.getSnapshot().position * 1000;
+      anchorRef.current = { posMs: latestMs, clock: Date.now() };
+      commitFrame(latestMs);
+    });
+  }, [services, doc, offset, prefs.lyricChineseMode, track.title, playback.queue.currentId]);
+
+  useEffect(() => {
+    if (!foreground || !presented || playback.phase !== 'ready' || playback.intent !== 'playing' || playback.buffering || playback.duration <= 0) return;
+    const id = setInterval(() => {
+      const elapsed = Math.min(400, Math.max(0, (Date.now() - anchorRef.current.clock) * prefs.rate));
+      commitFrame(anchorRef.current.posMs + elapsed);
+    }, 90);
+    return () => clearInterval(id);
+  }, [foreground, presented, playback.phase, playback.intent, playback.buffering, playback.duration, prefs.rate]);
+
+  const activeIdx = stageFrame.activeIdx;
   const activeLine = activeIdx >= 0 && doc?.synced ? doc.lines[activeIdx] : undefined;
-  const nextLine = activeIdx >= 0 && doc?.synced ? doc.lines[activeIdx + 1] : undefined;
 
   // Smooth outgoing ghost + incoming kinetic transition
   const prevTextRef = useRef('');
@@ -130,11 +163,8 @@ export function StagePlayer({
 
   const backdrop = prefs.stageBackdrop && prefs.stageStyle !== 'classic';
   const palette = activeSweeps[prefs.stageStyle];
-  const sweep = activeLine ? lyricLineProgress(activeLine, effectiveMs, nextLine?.startMs) : 1;
   const chars = useMemo(() => Array.from(currentDisplayText), [currentDisplayText]);
-  const litExact = sweep * chars.length;
-  const fullLitCount = Math.floor(litExact);
-  const partialFrac = litExact - fullLitCount;
+  const litChars = stageFrame.litChars;
   const heroSize = stageFontSize(currentDisplayText, width, fontScale);
   const showTrans = prefs.lyricStyle.showTranslation !== false && !!activeLine?.translation;
   const showRoma = prefs.lyricStyle.showRomanization === true && !!activeLine?.romanization;
@@ -281,12 +311,7 @@ export function StagePlayer({
             }}
           >
             {chars.map((ch, idx) => {
-              const color =
-                idx < fullLitCount
-                  ? palette.lit
-                  : idx === fullLitCount && partialFrac > 0.35
-                    ? palette.lit
-                    : palette.dim;
+              const color = idx < litChars ? palette.lit : palette.dim;
               return (
                 <Text key={idx} style={{ color, fontSize: heroSize, lineHeight: Math.round(heroSize * 1.18), fontWeight: '900', fontFamily: font }}>
                   {ch}

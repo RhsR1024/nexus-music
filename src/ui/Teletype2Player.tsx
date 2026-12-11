@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, View, type ViewProps } from 'react-native';
+import { memo, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Alert, AppState, Pressable, ScrollView, StyleSheet, Switch, View, type ViewProps } from 'react-native';
 import { requireNativeView } from 'expo';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,10 +7,10 @@ import type { Services } from '../app/services.ts';
 import { move, remove, select } from '../domain/queue.ts';
 import { trackKey, type Track } from '../domain/track.ts';
 import type { TrackArtistRef } from '../domain/artistNames.ts';
-import { displayLyricIndex, lyricLineProgress } from '../lyrics/parser.ts';
+import { displayLyricIndex, lyricLineProgress, type LyricDocument } from '../lyrics/parser.ts';
 import { lyricOffset } from '../lyrics/settings.ts';
 import { convertLyricScript } from '../lyrics/chineseScript.ts';
-import { Modal } from './AdaptiveModal.tsx';
+import { Modal, usePresentationVisible } from './AdaptiveModal.tsx';
 import { ClickableArtistLine } from './ClickableArtistLine.tsx';
 import { useLyricDocument } from './Lyrics.tsx';
 import { PlaybackProgress } from './PlaybackProgress.tsx';
@@ -67,12 +67,17 @@ const TELETYPE2_HTML = `<!doctype html>
     activeIndex:0,lineProgress:0,lines:[],
     params:{paperTone:'cream',inkDensity:0.88,ribbonWear:0.18,fontSize:15,redChorusRibbon:true,showTimestamps:true,showTranslation:true}
   };
-  var scrollY=0,needle=0.15,carriageX=0,lastNow=performance.now(),pausedLoop=false,rafId=0;
+  var scrollY=0,needle=0.15,carriageX=0,lastNow=performance.now(),lastDraw=0,FRAME_MS=32,pausedLoop=false,rafId=0;
+
+  function scheduleFrame(){
+    if(!pausedLoop&&!rafId){lastNow=performance.now();lastDraw=0;rafId=requestAnimationFrame(draw);}
+  }
 
   function resize(){
     W=window.innerWidth||360;H=window.innerHeight||420;
     canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
     ctx.setTransform(dpr,0,0,dpr,0,0);
+    scheduleFrame();
   }
 
   function fmtTime(ms){
@@ -83,7 +88,8 @@ const TELETYPE2_HTML = `<!doctype html>
 
   function draw(now){
     if(pausedLoop){rafId=0;return;}
-    var dt=Math.min(0.05,(now-lastNow)/1000);lastNow=now;
+    if(lastDraw&&now-lastDraw<FRAME_MS){rafId=requestAnimationFrame(draw);return;}
+    var dt=Math.min(0.08,(now-lastNow)/1000);lastNow=now;lastDraw=now;
     var p=state.params;
     var fasciaH=76;
     var paperTop=8,paperBottom=H-fasciaH+4;
@@ -243,7 +249,8 @@ const TELETYPE2_HTML = `<!doctype html>
     ctx.stroke();
     ctx.beginPath();ctx.arc(mx+mw/2,my+mh-4,3,0,Math.PI*2);ctx.fillStyle='#221E1B';ctx.fill();
 
-    rafId=requestAnimationFrame(draw);
+    var settled=!state.playing&&Math.abs(targetScroll-scrollY)<0.3&&Math.abs(activeCursorX-carriageX)<0.3&&Math.abs(targetNeedle-needle)<0.005;
+    if(!settled){rafId=requestAnimationFrame(draw);}else{rafId=0;}
   }
 
   window.nexusCanvas={
@@ -252,24 +259,121 @@ const TELETYPE2_HTML = `<!doctype html>
       if(typeof next.title==='string')state.title=next.title;
       if(typeof next.artist==='string')state.artist=next.artist;
       if(Array.isArray(next.lines))state.lines=next.lines;
+      scheduleFrame();
     },
     setState:function(next){
       if(!next||typeof next!=='object')return;
       state=Object.assign(state,next);
+      scheduleFrame();
     },
     setPaused:function(flag){
       pausedLoop=!!flag;
       if(pausedLoop&&rafId){cancelAnimationFrame(rafId);rafId=0;}
-      else if(!pausedLoop&&!rafId){lastNow=performance.now();rafId=requestAnimationFrame(draw);}
+      else if(!pausedLoop){scheduleFrame();}
     }
   };
   window.addEventListener('resize',resize);
   resize();
-  rafId=requestAnimationFrame(draw);
 })();
 </script>
 </body>
 </html>`;
+
+const emptySub = () => () => {};
+const emptySpectrum = { bands: [] as readonly number[], supported: false, headroomDB: 0 };
+
+const Teletype2CanvasStage = memo(function Teletype2CanvasStage({
+  services,
+  doc,
+  offset,
+  playing,
+  assetsJson,
+  params,
+}: {
+  services: Services;
+  doc: LyricDocument | null;
+  offset: number;
+  playing: boolean;
+  assetsJson: string;
+  params: Teletype2Params;
+}) {
+  const presented = usePresentationVisible();
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', s => setForeground(s === 'active'));
+    return () => sub.remove();
+  }, []);
+  const needSpectrum = playing && presented && foreground;
+  const spectrum = useSyncExternalStore(
+    needSpectrum ? services.playback.spectrum.subscribe : emptySub,
+    needSpectrum ? services.playback.spectrum.getSnapshot : () => emptySpectrum,
+  );
+  const cursorKey = useSyncExternalStore(
+    services.playback.controller.subscribe,
+    () => {
+      if (!doc?.synced || !doc.lines.length) return '0:1';
+      const posMs = services.playback.controller.getSnapshot().position * 1000;
+      const idx = Math.max(0, displayLyricIndex(doc.lines, posMs, offset));
+      const cur = doc.lines[idx];
+      if (!cur) return `${idx}:1`;
+      const raw = lyricLineProgress(cur, posMs - offset, doc.lines[idx + 1]?.startMs);
+      // Word-timed lines (YRC/KRC/QRC/TTML) already track exact vocal syllables;
+      // plain LRC lines finish slightly before the next line's breath pause.
+      const normalized = cur.words?.length ? raw : Math.min(1, raw / 0.88);
+      const clamped = Math.max(0, Math.min(1, normalized));
+      return `${idx}:${Math.round(clamped * 100) / 100}`;
+    },
+  );
+  const sep = cursorKey.indexOf(':');
+  const activeIdx = Number(cursorKey.slice(0, sep));
+  const lineProgress = Number(cursorKey.slice(sep + 1));
+  const energy = spectrum.bands.length
+    ? spectrum.bands.slice(0, 8).reduce((a, b) => a + b, 0) / 8
+    : playing ? 0.42 : 0;
+  const stateJson = useMemo(() => JSON.stringify({
+    playing,
+    energy: Math.round(energy * 20) / 20,
+    activeIndex: activeIdx,
+    lineProgress: Math.round(lineProgress * 100) / 100,
+    params,
+  }), [playing, Math.round(energy * 10), activeIdx, Math.round(lineProgress * 100), params]);
+  return (
+    <View style={{ flex: 1, minHeight: 240 }}>
+      <NativeLocalCanvas html={TELETYPE2_HTML} assetsJson={assetsJson} stateJson={stateJson} style={StyleSheet.absoluteFill} />
+    </View>
+  );
+});
+
+const Teletype2LyricsList = memo(function Teletype2LyricsList({
+  services,
+  doc,
+  offset,
+  chineseMode,
+  onClose,
+}: {
+  services: Services;
+  doc: LyricDocument | null;
+  offset: number;
+  chineseMode: Parameters<typeof convertLyricScript>[1];
+  onClose: () => void;
+}) {
+  const activeIdx = useSyncExternalStore(
+    services.playback.controller.subscribe,
+    () => (doc?.synced && doc.lines.length ? Math.max(0, displayLyricIndex(doc.lines, services.playback.controller.getSnapshot().position * 1000, offset)) : 0),
+  );
+  return (
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 12 }}>
+      {doc?.synced ? doc.lines.map((line, i) => (
+        <Pressable key={`${line.startMs}-${i}`} accessibilityRole="button" onPress={() => { services.playback.controller.seek(Math.max(0, (line.startMs + offset) / 1000)); onClose(); }}>
+          <Text style={{ color: i === activeIdx ? '#B82B24' : '#2E2722', fontSize: i === activeIdx ? 16 : 14, fontWeight: i === activeIdx ? '800' : '500' }}>
+            {convertLyricScript(line.text, chineseMode)}
+          </Text>
+          {!!line.translation && <Text style={{ color: '#786F64', fontSize: 12, marginTop: 2 }}>{line.translation}</Text>}
+        </Pressable>
+      )) : <Text style={{ color: '#786F64', fontSize: 14 }}>暂无时间轴歌词</Text>}
+    </ScrollView>
+  );
+});
 
 export function Teletype2Player({
   services,
@@ -287,8 +391,7 @@ export function Teletype2Player({
   onArtistPress?: (artist: TrackArtistRef) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const state = useSyncExternalStore(services.playback.controller.subscribe, services.playback.controller.getSnapshot);
-  const spectrum = useSyncExternalStore(services.playback.spectrum.subscribe, services.playback.spectrum.getSnapshot);
+  const state = useSyncExternalStore(services.playback.controller.subscribeMeta, services.playback.controller.getMetaSnapshot);
   const preferences = useSyncExternalStore(services.preferences.subscribe, services.preferences.getSnapshot);
   useSyncExternalStore(services.songFavorites.subscribe, services.songFavorites.getSnapshot);
 
@@ -303,22 +406,6 @@ export function Teletype2Player({
 
   const offset = lyricOffset(preferences.lyricOffsetMs, preferences.lyricOffsets, key);
   const playing = state.intent === 'playing' && !state.buffering;
-  const posMs = state.position * 1000;
-  const activeIdx = useMemo(() => {
-    if (!doc?.synced || !doc.lines.length) return 0;
-    return Math.max(0, displayLyricIndex(doc.lines, posMs, offset));
-  }, [doc, posMs, offset]);
-
-  const lineProgress = useMemo(() => {
-    if (!doc?.synced || !doc.lines.length) return 1;
-    const cur = doc.lines[activeIdx];
-    if (!cur) return 1;
-    const raw = lyricLineProgress(cur, posMs - offset, doc.lines[activeIdx + 1]?.startMs);
-    // Word-timed lines (YRC/KRC/QRC/TTML) already track exact vocal syllables;
-    // plain LRC lines finish slightly before the next line's breath pause.
-    const normalized = cur.words?.length ? raw : Math.min(1, raw / 0.88);
-    return Math.max(0, Math.min(1, normalized));
-  }, [doc, activeIdx, posMs, offset]);
 
   const canvasLines = useMemo(() => {
     const raw = doc?.synced
@@ -332,23 +419,11 @@ export function Teletype2Player({
     return raw.map(item => ({ ...item, c: (counts.get(item.t.trim().toLowerCase()) ?? 0) >= 2 }));
   }, [doc, preferences.lyricChineseMode]);
 
-  const energy = spectrum.bands.length
-    ? spectrum.bands.slice(0, 8).reduce((a, b) => a + b, 0) / 8
-    : playing ? 0.42 : 0;
-
   const assetsJson = useMemo(() => JSON.stringify({
     title: track.title,
     artist: track.artist,
     lines: canvasLines,
   }), [track.title, track.artist, canvasLines]);
-
-  const stateJson = useMemo(() => JSON.stringify({
-    playing,
-    energy: Math.round(energy * 20) / 20,
-    activeIndex: activeIdx,
-    lineProgress: Math.round(lineProgress * 100) / 100,
-    params,
-  }), [playing, Math.round(energy * 10), activeIdx, Math.round(lineProgress * 100), params]);
 
   const isFav = services.songFavorites.isFavorite(favoriteTrack);
   const togglePlay = () => {
@@ -427,9 +502,7 @@ export function Teletype2Player({
       </View>
 
       {/* High-DPI Tractor-Feed Paper + Model 33 Fascia + Analog VU Meter Canvas */}
-      <View style={{ flex: 1, minHeight: 240 }}>
-        <NativeLocalCanvas html={TELETYPE2_HTML} assetsJson={assetsJson} stateJson={stateJson} style={StyleSheet.absoluteFill} />
-      </View>
+      <Teletype2CanvasStage services={services} doc={doc} offset={offset} playing={playing} assetsJson={assetsJson} params={params} />
 
       {/* Tactile 3D Mechanical Bottom Console */}
       <View style={{ paddingHorizontal: 16, paddingTop: 10, gap: 12, backgroundColor: '#191614', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)' }}>
@@ -484,7 +557,7 @@ export function Teletype2Player({
 
       {/* 打字机参数 Dark Sheet */}
       <Modal visible={paramsOpen} animationType="slide" transparent onRequestClose={() => setParamsOpen(false)}>
-        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.56)' }}>
+        {paramsOpen && <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.56)' }}>
           <View style={{ maxHeight: '76%', backgroundColor: '#1C1A18', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 16, paddingBottom: Math.max(insets.bottom + 20, 28) }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14 }}>
               <Text style={{ color: '#F5EFE6', fontSize: 18, fontWeight: '700' }}>打字机参数</Text>
@@ -531,12 +604,12 @@ export function Teletype2Player({
               ))}
             </ScrollView>
           </View>
-        </View>
+        </View>}
       </Modal>
 
       {/* Perforated Paper-Tape Queue Sheet (Sollin Screenshot 7) */}
       <Modal visible={queueOpen} animationType="slide" transparent onRequestClose={() => setQueueOpen(false)}>
-        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.56)' }}>
+        {queueOpen && <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.56)' }}>
           <View style={{ height: '74%', backgroundColor: '#F4ECDA', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 18, paddingTop: 14, paddingBottom: Math.max(insets.bottom + 14, 22) }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(80,68,54,0.2)' }}>
               <Text style={{ color: '#241F1B', fontSize: 16, fontWeight: '800' }}>TAPE QUEUE · 播放队列 ({state.queue.entries.length})</Text>
@@ -582,12 +655,12 @@ export function Teletype2Player({
               </Pressable>
             </View>
           </View>
-        </View>
+        </View>}
       </Modal>
 
       {/* Full Paper Lyrics Modal */}
       <Modal visible={lyricsOpen} animationType="slide" transparent onRequestClose={() => setLyricsOpen(false)}>
-        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.56)' }}>
+        {lyricsOpen && <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.56)' }}>
           <View style={{ height: '72%', backgroundColor: '#F5EDD8', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 14, paddingBottom: Math.max(insets.bottom + 16, 22) }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(80,68,54,0.2)' }}>
               <Text style={{ color: '#241F1B', fontSize: 16, fontWeight: '800' }}>电传完整纸带</Text>
@@ -595,18 +668,9 @@ export function Teletype2Player({
                 <Ionicons name="close" size={20} color="#241F1B" />
               </Pressable>
             </View>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 12 }}>
-              {doc?.synced ? doc.lines.map((line, i) => (
-                <Pressable key={`${line.startMs}-${i}`} accessibilityRole="button" onPress={() => { services.playback.controller.seek(Math.max(0, (line.startMs + offset) / 1000)); setLyricsOpen(false); }}>
-                  <Text style={{ color: i === activeIdx ? '#B82B24' : '#2E2722', fontSize: i === activeIdx ? 16 : 14, fontWeight: i === activeIdx ? '800' : '500' }}>
-                    {convertLyricScript(line.text, preferences.lyricChineseMode)}
-                  </Text>
-                  {!!line.translation && <Text style={{ color: '#786F64', fontSize: 12, marginTop: 2 }}>{line.translation}</Text>}
-                </Pressable>
-              )) : <Text style={{ color: '#786F64', fontSize: 14 }}>暂无时间轴歌词</Text>}
-            </ScrollView>
+            <Teletype2LyricsList services={services} doc={doc} offset={offset} chineseMode={preferences.lyricChineseMode} onClose={() => setLyricsOpen(false)} />
           </View>
-        </View>
+        </View>}
       </Modal>
     </View>
   );

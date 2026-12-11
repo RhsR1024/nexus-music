@@ -43,5 +43,17 @@ int main() {
   assert(std::abs(rms(finite)/rms(original)-1.)<1e-5);
   nexus::AudioDSP silent; silent.prepare(48000,true); std::vector<float> zeros(8192); render(silent,zeros);
   for(float value:silent.spectrum()) assert(value==0);
-  std::cout<<"Native DSP checks passed: bit-exact bypass/1kHz EQ attenuation/FFT peak/headroom/manual preamp RMS/clamping/finite output/silence\n";
+  // Idle DSP bypass when EQ is off and no foreground spectrum UI is active.
+  nexus::AudioDSP idle; idle.prepare(48000,true);
+  assert(idle.isProcessingNeeded()==true);
+  idle.setSpectrumActive(false);
+  assert(idle.isProcessingNeeded()==false);
+  auto untouched=original; render(idle,untouched); assert(untouched==original);
+  for(float value:idle.spectrum()) assert(value==0);
+  idle.setSpectrumActive(true);
+  assert(idle.isProcessingNeeded()==true);
+  auto sampled=original; render(idle,sampled); assert(sampled==original);
+  auto resumed=idle.spectrum(); auto resumedPeak=std::max_element(resumed.begin(),resumed.end())-resumed.begin();
+  assert(resumedPeak>=17 && resumedPeak<=19);
+  std::cout<<"Native DSP checks passed: bit-exact bypass/1kHz EQ attenuation/FFT peak/headroom/manual preamp RMS/clamping/finite output/silence/idle-bypass\n";
 }

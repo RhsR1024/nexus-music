@@ -17,17 +17,29 @@ class NexusAudioDSP : AutoCloseable {
     }
   }
 
+  @Volatile private var eqActive = false
+  @Volatile private var spectrumActive = true
+
   fun prepare(sampleRate: Double, floatingPoint: Boolean) {
     val ptr = handle.get()
     if (ptr != 0L) nativePrepare(ptr, sampleRate, floatingPoint)
   }
 
   fun configure(enabled: Boolean, gains: List<Double>, preampDB: Double) {
+    eqActive = enabled
     val ptr = handle.get()
     if (ptr == 0L) return
     val values = FloatArray(10) { idx -> gains.getOrNull(idx)?.toFloat() ?: 0f }
     nativeConfigure(ptr, enabled, values, preampDB.toFloat())
   }
+
+  fun setSpectrumActive(enabled: Boolean) {
+    spectrumActive = enabled
+    val ptr = handle.get()
+    if (ptr != 0L) nativeSetSpectrumActive(ptr, enabled)
+  }
+
+  fun isProcessingNeeded(): Boolean = eqActive || spectrumActive
 
   fun processInterleaved(buffer: ByteBuffer, channelCount: Int, frames: Int) {
     val ptr = handle.get()
@@ -66,6 +78,8 @@ class NexusAudioDSP : AutoCloseable {
   private external fun nativeSpectrum(handle: Long): FloatArray?
   private external fun nativeHeadroomDB(handle: Long): Float
   private external fun nativeSupported(handle: Long): Boolean
+  private external fun nativeSetSpectrumActive(handle: Long, enabled: Boolean)
+  private external fun nativeIsProcessingNeeded(handle: Long): Boolean
 
   companion object {
     val libraryLoaded: Boolean = try {

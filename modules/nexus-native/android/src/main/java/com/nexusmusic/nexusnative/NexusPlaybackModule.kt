@@ -99,6 +99,18 @@ class NexusPlaybackModule : Module() {
       engine().configureEQ(enabled, gains, preampDB)
     }.runOnQueue(Queues.MAIN)
 
+    AsyncFunction("setSpectrumEnabled") { enabled: Boolean ->
+      engine().setSpectrumEnabled(enabled)
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("setBackgroundProgressEnabled") { enabled: Boolean ->
+      engine().setBackgroundProgressEnabled(enabled)
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("setAppForeground") { foreground: Boolean ->
+      engine().setAppForeground(foreground)
+    }.runOnQueue(Queues.MAIN)
+
     OnDestroy {
       appContext.reactContext?.let { ctx ->
         NativePlaybackEngine.getInstance(ctx).attachEmitter(null)

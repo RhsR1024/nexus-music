@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
@@ -16,11 +17,13 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.media.AudioManager
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.Choreographer
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -443,13 +446,31 @@ open class NexusAmbientView(context: Context, appContext: AppContext) : ExpoView
   protected var darkState: Boolean = false
   protected var phaseSeconds: Double = 0.0
   private var lastFrameNanos: Long = 0L
+  private var lastDrawNanos: Long = 0L
+  private var windowVisible: Boolean = true
+  private val powerManager: PowerManager? = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
   private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val orbPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+  private val orbMatrix = Matrix()
+  private var cachedBgW = -1f
+  private var cachedBgH = -1f
+  private var cachedBgKey = 0
+  private var cachedBgShader: LinearGradient? = null
+  private var cachedOrbRadius = -1f
+  private var cachedOrbKey = 0
+  private var cachedOrbShaders: Array<RadialGradient?> = arrayOfNulls(3)
+
+  private fun shouldAnimate(): Boolean {
+    if (!movingState || !isAttachedToWindow || !windowVisible) return false
+    if (powerManager?.isPowerSaveMode == true) return false
+    return true
+  }
 
   private val frameCallback = object : Choreographer.FrameCallback {
     override fun doFrame(frameTimeNanos: Long) {
-      if (!movingState || !isAttachedToWindow) {
+      if (!shouldAnimate()) {
         lastFrameNanos = 0L
+        lastDrawNanos = 0L
         return
       }
       if (lastFrameNanos > 0L) {
@@ -457,7 +478,11 @@ open class NexusAmbientView(context: Context, appContext: AppContext) : ExpoView
         phaseSeconds += dt
       }
       lastFrameNanos = frameTimeNanos
-      invalidate()
+      // Cap soft ambient/mesh redraws at ~20fps (50ms) instead of 60–120fps to cut GPU & thermal draw.
+      if (lastDrawNanos == 0L || frameTimeNanos - lastDrawNanos >= 50_000_000L) {
+        lastDrawNanos = frameTimeNanos
+        invalidate()
+      }
       Choreographer.getInstance().postFrameCallback(this)
     }
   }
@@ -470,6 +495,8 @@ open class NexusAmbientView(context: Context, appContext: AppContext) : ExpoView
   fun setColors(colors: List<String>) {
     if (colors.isNotEmpty()) {
       palette = colors.map { NexusColorParser.parse(it) }.toIntArray()
+      cachedBgKey = 0
+      cachedOrbKey = 0
     }
   }
 
@@ -489,7 +516,10 @@ open class NexusAmbientView(context: Context, appContext: AppContext) : ExpoView
   }
 
   fun setDark(value: Boolean) {
-    darkState = value
+    if (darkState != value) {
+      darkState = value
+      cachedOrbKey = 0
+    }
   }
 
   fun applyProps() {
@@ -500,19 +530,28 @@ open class NexusAmbientView(context: Context, appContext: AppContext) : ExpoView
   private fun updateAnimation() {
     Choreographer.getInstance().removeFrameCallback(frameCallback)
     lastFrameNanos = 0L
-    if (movingState && isAttachedToWindow) {
+    lastDrawNanos = 0L
+    if (shouldAnimate()) {
       Choreographer.getInstance().postFrameCallback(frameCallback)
     }
   }
 
+  override fun onWindowVisibilityChanged(visibility: Int) {
+    super.onWindowVisibilityChanged(visibility)
+    windowVisible = visibility == View.VISIBLE
+    updateAnimation()
+  }
+
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    windowVisible = windowVisibility == View.VISIBLE
     updateAnimation()
   }
 
   override fun onDetachedFromWindow() {
     Choreographer.getInstance().removeFrameCallback(frameCallback)
     lastFrameNanos = 0L
+    lastDrawNanos = 0L
     super.onDetachedFromWindow()
   }
 
@@ -524,27 +563,45 @@ open class NexusAmbientView(context: Context, appContext: AppContext) : ExpoView
     val c0 = palette[0]
     val c1 = palette.getOrElse(1) { c0 }
     val c2 = palette.getOrElse(2) { c1 }
+    val key = ((c0 * 31 + c1) * 31 + c2) * 31 + (if (darkState) 1 else 0)
 
-    bgPaint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(c0, c1, c2), null, Shader.TileMode.CLAMP)
+    if (cachedBgShader == null || cachedBgW != w || cachedBgH != h || cachedBgKey != key) {
+      cachedBgW = w
+      cachedBgH = h
+      cachedBgKey = key
+      cachedBgShader = LinearGradient(0f, 0f, w, h, intArrayOf(c0, c1, c2), null, Shader.TileMode.CLAMP)
+    }
+    bgPaint.shader = cachedBgShader
     canvas.drawRect(0f, 0f, w, h, bgPaint)
 
-    val t = phaseSeconds * 0.35
     val radius = maxOf(w, h) * 0.65f
+    if (cachedOrbRadius != radius || cachedOrbKey != key) {
+      cachedOrbRadius = radius
+      cachedOrbKey = key
+      val alpha = if (darkState) 128 else 148
+      for (i in 0 until 3) {
+        val color = palette[i % palette.size]
+        cachedOrbShaders[i] = RadialGradient(
+          0f, 0f, radius,
+          intArrayOf(
+            Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color)),
+            Color.TRANSPARENT
+          ),
+          floatArrayOf(0f, 1f),
+          Shader.TileMode.CLAMP
+        )
+      }
+    }
+
+    val t = phaseSeconds * 0.35
     for (i in 0 until 3) {
+      val shader = cachedOrbShaders[i] ?: continue
       val angle = t + i * (2.0 * PI / 3.0)
       val cx = w * (0.5f + 0.24f * cos(angle).toFloat())
       val cy = h * (0.5f + 0.22f * sin(angle * 1.15).toFloat())
-      val color = palette[i % palette.size]
-      val alpha = if (darkState) 128 else 148
-      orbPaint.shader = RadialGradient(
-        cx, cy, radius,
-        intArrayOf(
-          Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color)),
-          Color.TRANSPARENT
-        ),
-        floatArrayOf(0f, 1f),
-        Shader.TileMode.CLAMP
-      )
+      orbMatrix.setTranslate(cx, cy)
+      shader.setLocalMatrix(orbMatrix)
+      orbPaint.shader = shader
       canvas.drawCircle(cx, cy, radius, orbPaint)
     }
   }
@@ -962,8 +1019,21 @@ class NexusLocalCanvasView(context: Context, appContext: AppContext) : ExpoView(
     webView.evaluateJavascript("window.nexusCanvas && window.nexusCanvas.setState($safe);", null)
   }
 
+  override fun onWindowVisibilityChanged(visibility: Int) {
+    super.onWindowVisibilityChanged(visibility)
+    val visible = visibility == View.VISIBLE
+    if (visible) {
+      webView.onResume()
+      if (loaded) webView.evaluateJavascript("window.nexusCanvas && window.nexusCanvas.setPaused && window.nexusCanvas.setPaused(false);", null)
+    } else {
+      if (loaded) webView.evaluateJavascript("window.nexusCanvas && window.nexusCanvas.setPaused && window.nexusCanvas.setPaused(true);", null)
+      webView.onPause()
+    }
+  }
+
   override fun onDetachedFromWindow() {
     webView.evaluateJavascript("window.nexusCanvas && window.nexusCanvas.setPaused && window.nexusCanvas.setPaused(true);", null)
+    webView.onPause()
     webView.removeJavascriptInterface("NexusCanvasBridge")
     webView.stopLoading()
     webView.destroy()

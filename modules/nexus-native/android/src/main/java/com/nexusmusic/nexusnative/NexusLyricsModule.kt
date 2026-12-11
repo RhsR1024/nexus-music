@@ -254,6 +254,8 @@ class NexusLyricLineView(context: Context, appContext: AppContext) : ExpoView(co
   private var stageStyle: String = "classic"
   private var baseColor: Int = Color.WHITE
   private var words: List<LyricWordCue> = emptyList()
+  private var maxWordEndMs: Double = 0.0
+  private var windowVisible: Boolean = true
 
   private var baseLayout: StaticLayout? = null
   private var activeLayout: StaticLayout? = null
@@ -266,9 +268,13 @@ class NexusLyricLineView(context: Context, appContext: AppContext) : ExpoView(co
 
   private val frameCallback = object : Choreographer.FrameCallback {
     override fun doFrame(frameTimeNanos: Long) {
-      if (!playing || words.isEmpty() || !isAttachedToWindow) return
+      if (!playing || words.isEmpty() || !isAttachedToWindow || !windowVisible) return
       val nowMs = frameTimeNanos / 1_000_000L
-      if (nowMs - lastClockTickMs >= 16L) {
+      if (currentTimeMs() >= maxWordEndMs) {
+        invalidate()
+        return
+      }
+      if (nowMs - lastClockTickMs >= 33L) {
         lastClockTickMs = nowMs
         invalidate()
       }
@@ -280,7 +286,6 @@ class NexusLyricLineView(context: Context, appContext: AppContext) : ExpoView(co
     setWillNotDraw(false)
     isClickable = false
     isFocusable = false
-    setLayerType(LAYER_TYPE_SOFTWARE, null)
   }
 
   fun configure(json: String) {
@@ -333,14 +338,18 @@ class NexusLyricLineView(context: Context, appContext: AppContext) : ExpoView(co
       baseColor = NexusColorParser.parse(hex, Color.WHITE)
 
       words = parseWords(nextText, rawWords, rawCues)
+      maxWordEndMs = words.maxOfOrNull { it.endMs } ?: 0.0
       configurePaints(weightStr, fontUri)
       baseLayout = null
       activeLayout = null
       lastLayoutWidth = -1
+      updateClock()
+      invalidate()
+      return
     }
 
     updateClock()
-    invalidate()
+    if (words.isNotEmpty()) invalidate()
   }
 
   private fun parseWords(fullText: String, rawWords: JSONArray?, rawCues: JSONArray?): List<LyricWordCue> {
@@ -438,9 +447,11 @@ class NexusLyricLineView(context: Context, appContext: AppContext) : ExpoView(co
 
     val blurPx = blurRadius * density
     if (blurPx > 0.25f) {
+      if (layerType != LAYER_TYPE_SOFTWARE) setLayerType(LAYER_TYPE_SOFTWARE, null)
       basePaint.maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
       activePaint.maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
     } else {
+      if (layerType != LAYER_TYPE_NONE) setLayerType(LAYER_TYPE_NONE, null)
       basePaint.maskFilter = null
       activePaint.maskFilter = null
     }
@@ -520,19 +531,27 @@ class NexusLyricLineView(context: Context, appContext: AppContext) : ExpoView(co
   }
 
   private fun currentTimeMs(): Double {
-    val elapsedMs = if (playing) min(1000.0 * rate, max(0.0, (SystemClock.elapsedRealtime().toDouble() - anchorMs) * rate)) else 0.0
+    val maxAdvance = max(1000.0 * rate, max(0.0, maxWordEndMs - positionMs) + 500.0)
+    val elapsedMs = if (playing) min(maxAdvance, max(0.0, (SystemClock.elapsedRealtime().toDouble() - anchorMs) * rate)) else 0.0
     return positionMs + elapsedMs
   }
 
   private fun updateClock() {
     Choreographer.getInstance().removeFrameCallback(frameCallback)
-    if (playing && words.isNotEmpty() && isAttachedToWindow) {
+    if (playing && words.isNotEmpty() && positionMs < maxWordEndMs && isAttachedToWindow && windowVisible) {
       Choreographer.getInstance().postFrameCallback(frameCallback)
     }
   }
 
+  override fun onWindowVisibilityChanged(visibility: Int) {
+    super.onWindowVisibilityChanged(visibility)
+    windowVisible = visibility == android.view.View.VISIBLE
+    updateClock()
+  }
+
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    windowVisible = windowVisibility == android.view.View.VISIBLE
     updateClock()
   }
 
@@ -557,11 +576,35 @@ class NexusLyricLineView(context: Context, appContext: AppContext) : ExpoView(co
 
     if (words.isNotEmpty()) {
       val nowMs = currentTimeMs()
+      // Batch contiguous fully-sung words into one clip draw per line instead of redrawing StaticLayout per word.
+      var completedEndIdx = -1
+      var completedStartIdx = -1
+      val partialCues = mutableListOf<Pair<LyricWordCue, Float>>()
       for (cue in words) {
         if (nowMs < cue.startMs) continue
         val duration = max(1.0, cue.endMs - cue.startMs)
         val fraction = ((nowMs - cue.startMs) / duration).coerceIn(0.0, 1.0).toFloat()
-        drawWordReveal(canvas, active, cue, fraction, density)
+        if (fraction >= 1f) {
+          if (completedStartIdx < 0) {
+            completedStartIdx = cue.startIdx
+            completedEndIdx = cue.endIdx
+          } else if (cue.startIdx <= completedEndIdx) {
+            completedEndIdx = max(completedEndIdx, cue.endIdx)
+          } else {
+            drawSpanReveal(canvas, active, completedStartIdx, completedEndIdx, 1f, 0f)
+            completedStartIdx = cue.startIdx
+            completedEndIdx = cue.endIdx
+          }
+        } else if (fraction > 0f) {
+          partialCues.add(cue to fraction)
+        }
+      }
+      if (completedStartIdx >= 0) {
+        drawSpanReveal(canvas, active, completedStartIdx, completedEndIdx, 1f, 0f)
+      }
+      for ((cue, fraction) in partialCues) {
+        val liftY = if (emphasis) -1.2f * density * fraction else 0f
+        drawSpanReveal(canvas, active, cue.startIdx, cue.endIdx, fraction, liftY)
       }
       // Draw ruby annotations if present
       for (cue in words) {
@@ -584,14 +627,13 @@ class NexusLyricLineView(context: Context, appContext: AppContext) : ExpoView(co
     canvas.restore()
   }
 
-  private fun drawWordReveal(canvas: Canvas, layout: StaticLayout, cue: LyricWordCue, fraction: Float, density: Float) {
-    val safeStart = cue.startIdx.coerceIn(0, text.length)
-    val safeEnd = cue.endIdx.coerceIn(safeStart, text.length)
+  private fun drawSpanReveal(canvas: Canvas, layout: StaticLayout, startIdx: Int, endIdx: Int, fraction: Float, liftY: Float) {
+    val safeStart = startIdx.coerceIn(0, text.length)
+    val safeEnd = endIdx.coerceIn(safeStart, text.length)
     if (safeStart >= safeEnd) return
 
     val firstLine = layout.getLineForOffset(safeStart)
     val lastLine = layout.getLineForOffset(max(safeStart, safeEnd - 1))
-    val liftY = if (emphasis && fraction > 0f && fraction < 1f) -1.2f * density * fraction else 0f
 
     for (line in firstLine..lastLine) {
       val lineStart = max(safeStart, layout.getLineStart(line))

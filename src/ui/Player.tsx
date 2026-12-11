@@ -67,7 +67,7 @@ function time(seconds: number) { return `${Math.floor(seconds/60)}:${String(Math
 function Spectrum({ services }: { services: Services }) {
   const theme=useTheme();const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
   const state = useSyncExternalStore(services.playback.spectrum.subscribe, services.playback.spectrum.getSnapshot);
-  const playback=useSyncExternalStore(services.playback.controller.subscribe,services.playback.controller.getSnapshot);
+  const playback=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   return <View style={{borderRadius:18,padding:14,backgroundColor:s.card,borderWidth:1,borderColor:s.cardBorder,gap:10}}>
     <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
       <Text style={{color:s.ink,fontSize:14,fontWeight:'700'}}>实时频谱</Text>
@@ -77,14 +77,45 @@ function Spectrum({ services }: { services: Services }) {
   </View>;
 }
 
+function DetailPlaybackControls({ services, toggle, onOpenRate, onOpenSleep, button }: { services: Services; toggle: () => void; onOpenRate: () => void; onOpenSleep: () => void; button: (label: string, action: () => void, primary?: boolean) => React.ReactNode }) {
+  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const controller=services.playback.controller;
+  const state=useSyncExternalStore(controller.subscribe,controller.getSnapshot);
+  const preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
+  const timeline=playbackTimeline(state);
+  return <View style={[{borderRadius:20,padding:14,backgroundColor:s.card,borderWidth:1,borderColor:s.cardBorder,gap:12},s.cardShadow]}>
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+      <Text style={{color:s.ink,fontSize:14,fontWeight:'700'}}>播放控制</Text>
+      <Text style={{color:s.muted,fontSize:12,fontVariant:['tabular-nums']}}>{time(timeline.position)} / {time(timeline.duration)}</Text>
+    </View>
+    <Pressable accessibilityRole="adjustable" accessibilityLabel="播放进度" accessibilityState={{disabled:!timeline.seekable}} accessibilityValue={{ min: 0, max: Math.floor(timeline.duration), now: Math.floor(timeline.position) }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={event => {if(timeline.seekable)controller.seek(state.position+(event.nativeEvent.actionName === 'increment' ? 10 : -10));}}
+      onPress={event => { if (timeline.seekable) controller.seek(event.nativeEvent.locationX / 300 * state.duration); }} style={{height:10,borderRadius:5,backgroundColor:s.chip,overflow:'hidden'}}>
+      <View style={{height:10,borderRadius:5,backgroundColor:s.accent,width:`${timeline.duration ? Math.min(100, timeline.position/timeline.duration*100) : 0}%`}} />
+    </Pressable>
+    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+      {button('上一首', () => services.playback.next(-1))}
+      {button(state.intent === 'playing' ? '暂停' : '播放', toggle, true)}
+      {button('下一首', () => services.playback.next())}
+      {button('−15秒', () => controller.seek(state.position-15))}
+      {button('＋15秒', () => controller.seek(state.position+15))}
+    </View>
+    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+      {button(`播放倍速 ${preferences.rate}x`,onOpenRate)}
+      {button('睡眠定时器',onOpenSleep)}
+      {button(`循环：${preferences.repeat}`, () => { void services.preferences.update({ repeat: preferences.repeat === 'off' ? 'all' : preferences.repeat === 'all' ? 'one' : 'off' }); })}
+      {button(`随机：${preferences.shuffle ? '开' : '关'}`, () => { void services.preferences.update({ shuffle: !preferences.shuffle }); })}
+    </View>
+  </View>;
+}
+
 export function Player({ services, fused=false, barVariant='liquid', onSearchArtist }: { services: Services; fused?: boolean; barVariant?: 'liquid'|'frosted'|'acrylic'; onSearchArtist?: (artist: string) => void }) {
   const theme=useTheme();const styles=useThemedStyles(makeStyles);const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
   const {width,height,fontScale}=useWindowDimensions(),landscape=width>height,insets=useSafeAreaInsets();
   const { controller } = services.playback;
-  const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
+  const state = useSyncExternalStore(controller.subscribeMeta, controller.getMetaSnapshot);
   const status = useStablePlaybackStatus(state,{resolving:'正在选择音源…',buffering:'缓冲中…'});
   const detailStatus = useStablePlaybackStatus(state,{resolving:'正在跨源解析播放地址…',buffering:'正在缓冲…'});
-  const timeline=playbackTimeline(state);
   const preferences = useSyncExternalStore(services.preferences.subscribe, services.preferences.getSnapshot);
   // Multi-source fallback may land below the preferred quality; say so instead
   // of letting the request tier read as the requested one.
@@ -200,7 +231,7 @@ export function Player({ services, fused=false, barVariant='liquid', onSearchArt
   // leave an empty sheet intercepting touches when the presented content is
   // replaced on the same frame the modal begins to close.
   const selectSkin=(id:PlayerLayout)=>{closeDetails();void services.preferences.update({playerLayout:id}).catch(()=>Alert.alert('界面未保存','之前的播放界面保持不变，请重试。'));};
-  const skinSelector=(<View style={{gap:14}}>
+  const renderSkinSelector=()=>(<View style={{gap:14}}>
     <View style={{borderRadius:20,overflow:'hidden',backgroundColor:s.card,borderWidth:1,borderColor:s.cardBorder}}>
       {([
         ['classic','经典','封面与歌词分栏、原始播放器布局','radio-button-on-outline'],
@@ -230,7 +261,7 @@ export function Player({ services, fused=false, barVariant='liquid', onSearchArt
   </View>);
   const isFav=services.songFavorites.isFavorite(entry.track);
   const canMatch=entry.track.origin.kind==='imported'||entry.track.origin.kind==='online';
-  const detailContent=(<View style={{gap:14}}>
+  const renderDetailContent=()=>(<View style={{gap:14}}>
     <View style={[{borderRadius:20,padding:14,backgroundColor:s.card,borderWidth:1,borderColor:s.cardBorder,gap:12},s.cardShadow]}>
       <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
         <Cover services={services} track={entry.track} size={58} radius={13}/>
@@ -261,30 +292,9 @@ export function Player({ services, fused=false, barVariant='liquid', onSearchArt
       </View>
     </View>
 
-    <View style={[{borderRadius:20,padding:14,backgroundColor:s.card,borderWidth:1,borderColor:s.cardBorder,gap:12},s.cardShadow]}>
-      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-        <Text style={{color:s.ink,fontSize:14,fontWeight:'700'}}>播放控制</Text>
-        <Text style={{color:s.muted,fontSize:12,fontVariant:['tabular-nums']}}>{time(timeline.position)} / {time(timeline.duration)}</Text>
-      </View>
-      <Pressable accessibilityRole="adjustable" accessibilityLabel="播放进度" accessibilityState={{disabled:!timeline.seekable}} accessibilityValue={{ min: 0, max: Math.floor(timeline.duration), now: Math.floor(timeline.position) }}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={event => {if(timeline.seekable)controller.seek(state.position+(event.nativeEvent.actionName === 'increment' ? 10 : -10));}}
-        onPress={event => { if (timeline.seekable) controller.seek(event.nativeEvent.locationX / 300 * state.duration); }} style={{height:10,borderRadius:5,backgroundColor:s.chip,overflow:'hidden'}}>
-        <View style={{height:10,borderRadius:5,backgroundColor:s.accent,width:`${timeline.duration ? Math.min(100, timeline.position/timeline.duration*100) : 0}%`}} />
-      </Pressable>
-      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-        {button('上一首', () => services.playback.next(-1))}
-        {button(state.intent === 'playing' ? '暂停' : '播放', toggle, true)}
-        {button('下一首', () => services.playback.next())}
-        {button('−15秒', () => controller.seek(state.position-15))}
-        {button('＋15秒', () => controller.seek(state.position+15))}
-      </View>
-      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-        {button(`播放倍速 ${preferences.rate}x`,()=>{setPanelReturnsToMenu(false);closeDetails();setTimeout(()=>setPanel('rate'),260);})}
-        {button('睡眠定时器',()=>{setPanelReturnsToMenu(false);closeDetails();setTimeout(()=>setPanel('sleep'),260);})}
-        {button(`循环：${preferences.repeat}`, () => { void services.preferences.update({ repeat: preferences.repeat === 'off' ? 'all' : preferences.repeat === 'all' ? 'one' : 'off' }); })}
-        {button(`随机：${preferences.shuffle ? '开' : '关'}`, () => { void services.preferences.update({ shuffle: !preferences.shuffle }); })}
-      </View>
-    </View>
+    <DetailPlaybackControls services={services} toggle={toggle} button={button}
+      onOpenRate={()=>{setPanelReturnsToMenu(false);closeDetails();setTimeout(()=>setPanel('rate'),260);}}
+      onOpenSleep={()=>{setPanelReturnsToMenu(false);closeDetails();setTimeout(()=>setPanel('sleep'),260);}}/>
 
     <View style={[{borderRadius:20,padding:14,backgroundColor:s.card,borderWidth:1,borderColor:s.cardBorder,gap:10},s.cardShadow]}>
       <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
@@ -436,7 +446,7 @@ export function Player({ services, fused=false, barVariant='liquid', onSearchArt
         {detailPanel==='artist'&&artistTarget?<SafeAreaProvider><SafeAreaView style={{flex:1}} edges={['bottom']}><View style={{alignSelf:'center',width:36,height:4,borderRadius:2,backgroundColor:s.subtle+'66',marginTop:10}}/><ArtistDetailView services={services} initialArtist={artistTarget.initial} pickerArtists={artistTarget.picker} onClose={closeSubSheet} onPlayTracks={(tracks,index)=>{closeDetails();services.playTracks(tracks,index);}}/></SafeAreaView></SafeAreaProvider>:detailPanel==='queue'?<QueuePanel services={services} inSheet onClose={closeSubSheet}/>:detailPanel==='comments'?<SafeAreaProvider><SafeAreaView style={{flex:1}} edges={['bottom']}><View style={{alignSelf:'center',width:36,height:4,borderRadius:2,backgroundColor:s.subtle+'66',marginTop:10}}/><CommentsModal services={services} track={commenting} embedded onClose={closeSubSheet}/></SafeAreaView></SafeAreaProvider>:detailPanel==='playlist'?<PlaylistPicker services={services} tracks={adding} visible={adding.length>0} inline onClose={closeSubSheet}/>:detailPanel==='lyricChoice'?<LyricChoiceModal services={services} track={choosingLyric?lyricTrack:null} inline onClose={closeSubSheet}/>:detailPanel==='match'?<MatchModal services={services} track={matching} inline onClose={closeSubSheet}/>:detailPanel==='similar'&&similarTrack?<SimilarSongs services={services} track={similarTrack} renderSongActions={(song,close)=><TrackActions services={services} track={song} prefix="similar" extras onClose={close} onSearchArtist={openArtistFromString}/>} backLabel="返回播放选项" onBack={()=>setDetailPanel('menu')} onSelect={(tracks,index)=>{closeDetails();services.playTracks(tracks,index);}}/>:detailPanel==='download'&&download?(download.report?<DownloadSubmissionView services={services} report={download.report} backLabel={download.returnPanel==='menu'?'返回播放选项':download.returnPanel==='content'?'返回队列与播放选项':'返回播放页'} onClose={returnFromDownload}/>:download.track.origin.kind==='online'&&!download.submitting&&!download.error?<DownloadQualityChoice services={services} track={download.track} busy={false} backLabel={download.returnPanel==='menu'?'返回播放选项':download.returnPanel==='content'?'返回队列与播放选项':'返回播放页'} onBack={returnFromDownload} onConfirm={q=>{void submitDownload(download.track,download.returnPanel,q);}}/>:<View style={{flex:1,padding:24,gap:16}}>{button(download.returnPanel==='menu'?'返回播放选项':download.returnPanel==='content'?'返回队列与播放选项':'返回播放页',returnFromDownload)}<Text style={styles.title}>{download.track.title}</Text><Text accessibilityRole={download.error?'alert':undefined} style={styles.caption}>{download.error??'正在提交下载任务…'}</Text></View>):<ScrollView testID="player-details-scroll" key={detailPanel} style={{flex:1}} contentContainerStyle={detailPanel==='menu'||detailPanel==='offset'?{flexGrow:1}:{paddingHorizontal:18,paddingTop:14,paddingBottom:36,gap:16}} showsVerticalScrollIndicator={false}>
           {detailPanel==='style'?<>
             <Pressable testID="player-style-back" accessibilityRole="button" accessibilityLabel="收起播放界面样式" onPress={()=>{if(styleReturnsToMenu.current)setDetailPanel('menu');else closeDetails();}} style={{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:14,paddingVertical:9,borderRadius:999,backgroundColor:s.chip,borderWidth:1,borderColor:s.cardBorder}}><Ionicons name="chevron-back" size={16} color={s.ink}/><Text style={{color:s.ink,fontSize:14,fontWeight:'600'}}>{styleReturnsToMenu.current?'返回播放选项':'返回播放页'}</Text></Pressable>
-            <Text style={{color:s.ink,fontSize:26,fontWeight:'700',letterSpacing:-0.3}}>播放界面样式</Text>{skinSelector}
+            <Text style={{color:s.ink,fontSize:26,fontWeight:'700',letterSpacing:-0.3}}>播放界面样式</Text>{details&&open&&renderSkinSelector()}
           </>:detailPanel==='offset'?<LyricOffsetPanel services={services} track={lyricTrack} onBack={()=>setDetailPanel(returnPanel??'menu')}/>:detailPanel==='eq'?<>
             <Pressable accessibilityRole="button" accessibilityLabel="返回播放选项" onPress={()=>setDetailPanel('menu')} style={{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:14,paddingVertical:9,borderRadius:999,backgroundColor:s.chip,borderWidth:1,borderColor:s.cardBorder}}><Ionicons name="chevron-back" size={16} color={s.ink}/><Text style={{color:s.ink,fontSize:14,fontWeight:'600'}}>返回播放选项</Text></Pressable>
             <EqualizerSettings services={services}/>
@@ -451,7 +461,7 @@ export function Player({ services, fused=false, barVariant='liquid', onSearchArt
               <Pressable accessibilityRole="button" accessibilityLabel="返回播放选项" onPress={()=>setDetailPanel('menu')} style={{flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:14,paddingVertical:9,borderRadius:999,backgroundColor:s.chip,borderWidth:1,borderColor:s.cardBorder}}><Ionicons name="chevron-back" size={16} color={s.ink}/><Text style={{color:s.ink,fontSize:14,fontWeight:'600'}}>返回播放选项</Text></Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel="收起播放选项" onPress={closeDetails} style={{paddingHorizontal:14,paddingVertical:9,borderRadius:999,backgroundColor:s.chip,borderWidth:1,borderColor:s.cardBorder}}><Text style={{color:s.ink,fontSize:14,fontWeight:'600'}}>收起播放选项</Text></Pressable>
             </View>
-            <Text style={{color:s.ink,fontSize:24,fontWeight:'700'}}>队列与播放选项</Text>{detailContent}
+            <Text style={{color:s.ink,fontSize:24,fontWeight:'700'}}>队列与播放选项</Text>{details&&open&&renderDetailContent()}
           </>}
         </ScrollView>}
         </View>

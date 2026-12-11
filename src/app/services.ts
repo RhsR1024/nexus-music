@@ -407,11 +407,19 @@ export async function createServices(options:{onlineHTTP?:HTTPClient;onlineTextH
     void sourcesReady.then(()=>offlineDownloads.resumeQueued()).catch(()=>{});
   });
   void sourcesReady.then(()=>offlineDownloads.resumeQueued()).catch(()=>{});
-  let previous=playback.controller.getSnapshot(),lastCursorWrite=Date.now();
+  let previous=playback.controller.getSnapshot(),lastCursorWrite=Date.now(),lastSavedPos=-1;
+  const saveCursorNow=()=>{
+    const state=playback.controller.getSnapshot();
+    if(state.queue.currentId&&Math.abs(state.position-lastSavedPos)>=0.5){
+      lastSavedPos=state.position;lastCursorWrite=Date.now();
+      void repository.put('queue.cursor.v1',{entryId:state.queue.currentId,seconds:state.position}).catch(()=>{});
+    }
+  };
+  AppState.addEventListener('change',nextState=>{if(nextState!=='active')saveCursorNow();});
   playback.controller.subscribe(()=>{
     const state=playback.controller.getSnapshot(),cursor={entryId:state.queue.currentId,seconds:state.position};
-    if(state.queue!==previous.queue){void repository.putMany([['queue.v1',{version:1,queue:state.queue}],['queue.cursor.v1',cursor]]).catch(()=>{});lastCursorWrite=Date.now();}
-    else if((state.intent==='paused'&&previous.intent==='playing')||Date.now()-lastCursorWrite>5000){void repository.put('queue.cursor.v1',cursor).catch(()=>{});lastCursorWrite=Date.now();}
+    if(state.queue!==previous.queue){void repository.putMany([['queue.v1',{version:1,queue:state.queue}],['queue.cursor.v1',cursor]]).catch(()=>{});lastCursorWrite=Date.now();lastSavedPos=state.position;}
+    else if((state.intent==='paused'&&previous.intent==='playing')||(Date.now()-lastCursorWrite>30000&&Math.abs(state.position-lastSavedPos)>=1)){void repository.put('queue.cursor.v1',cursor).catch(()=>{});lastCursorWrite=Date.now();lastSavedPos=state.position;}
     previous=state;
   });
   playback.onPlayed(track=>{void library.played(track).catch(()=>{});});

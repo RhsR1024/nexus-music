@@ -44,7 +44,7 @@ export function VinylPlayer({services,track,favoriteTrack,lyricTrack,font,onMore
 }){
   const {width,height}=useWindowDimensions();
   const insets=useSafeAreaInsets();
-  const state=useSyncExternalStore(services.playback.controller.subscribe,services.playback.controller.getSnapshot);
+  const state=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   const status=useStablePlaybackStatus(state,{resolving:'正在选择可用音源…',buffering:'正在缓冲…'});
   const preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
   useSyncExternalStore(services.songFavorites.subscribe,services.songFavorites.getSnapshot);

@@ -25,7 +25,7 @@ const idlePlaylists:PlaylistPanel={phase:'idle',items:[],message:'',login:false}
 export function AccountRecommendations({services,openAccounts}:{services:Services;openAccounts:()=>void}){
   const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance);
   const accounts=useSyncExternalStore(services.musicAccounts.subscribe,services.musicAccounts.getSnapshot);
-  const playback=useSyncExternalStore(services.playback.controller.subscribe,services.playback.controller.getSnapshot);
+  const playback=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   const supported=accounts.filter(item=>item.platform==='wy'||item.platform==='kg'||item.platform==='tx');
   const [selectedId,setSelectedId]=useState<string|undefined>();
   const account=supported.find(item=>item.id===selectedId)??supported[0];

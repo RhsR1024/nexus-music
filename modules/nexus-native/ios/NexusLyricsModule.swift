@@ -33,6 +33,8 @@ final class NexusLyricLineView: ExpoView {
   private var untimedRanges: [NSRange] = []
   private var sparseCues: [LyricCueRange]?
   private var position = 0.0, anchor = 0.0, rate = 1.0, playing = false
+  private var maxWordEnd = 0.0
+  private var appResigning = false
   private var signature = "", color = UIColor.white
   private var observers: [NSObjectProtocol] = []
   private var blur = 0.0, emphasis = true, embolden = 0.0
@@ -66,8 +68,18 @@ final class NexusLyricLineView: ExpoView {
     storage.addLayoutManager(manager); manager.addTextContainer(container)
     container.lineFragmentPadding = 0
     clockTarget.view = self
-    for name in [UIApplication.didBecomeActiveNotification, UIApplication.willResignActiveNotification, UIAccessibility.reduceMotionStatusDidChangeNotification, UIAccessibility.reduceTransparencyStatusDidChangeNotification] {
-      observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.blurred = nil; self?.updateClock(); self?.setNeedsDisplay() })
+    for name in [UIApplication.didBecomeActiveNotification, UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification, UIAccessibility.reduceMotionStatusDidChangeNotification, UIAccessibility.reduceTransparencyStatusDidChangeNotification] {
+      observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+        guard let self else { return }
+        if note.name == UIApplication.willResignActiveNotification || note.name == UIApplication.didEnterBackgroundNotification {
+          self.appResigning = true
+        } else if note.name == UIApplication.didBecomeActiveNotification {
+          self.appResigning = false
+        }
+        if note.name == UIAccessibility.reduceTransparencyStatusDidChangeNotification { self.blurred = nil }
+        self.updateClock()
+        if !self.appResigning { self.setNeedsDisplay() }
+      })
     }
   }
   deinit { clock?.invalidate(); for observer in observers { NotificationCenter.default.removeObserver(observer) } }
@@ -95,6 +107,7 @@ final class NexusLyricLineView: ExpoView {
       words = cues.map { (range: $0.range, start: $0.start, end: $0.end) }
       untimedRanges = LyricCueRanges.untimed(text: storage.string, cues: cues)
     }
+    maxWordEnd = words.map { $0.end }.max() ?? 0
   }
   func configure(_ json: String) {
     guard json.utf8.count < LyricCueRanges.configurationByteLimit, let object = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
@@ -233,8 +246,12 @@ final class NexusLyricLineView: ExpoView {
       untimedRanges.removeAll(keepingCapacity: true)
       sparseCues = nextSparseCues
       if sparseCues != nil { updateSparseRanges() }
+      maxWordEnd = words.map { $0.end }.max() ?? 0
+      updateClock(); setNeedsDisplay()
+      return
     }
-    updateClock(); setNeedsDisplay()
+    updateClock()
+    if !words.isEmpty { setNeedsDisplay() }
   }
   private func styledFont(_ style: LyricInlineStyle) -> UIFont? {
     guard style.fontStyle != nil || style.fontWeight != nil else { return nil }
@@ -269,11 +286,11 @@ final class NexusLyricLineView: ExpoView {
     )
   }
   fileprivate func tick() {
-    if position + (CACurrentMediaTime() - anchor) * 1000 * rate >= (words.map { $0.end }.max() ?? 0) { position = words.map { $0.end }.max() ?? position; anchor = CACurrentMediaTime(); clock?.invalidate(); clock = nil }
+    if position + (CACurrentMediaTime() - anchor) * 1000 * rate >= maxWordEnd { position = maxWordEnd; anchor = CACurrentMediaTime(); clock?.invalidate(); clock = nil }
     setNeedsDisplay()
   }
   private func updateClock() {
-    let active = playing && position < (words.map { $0.end }.max() ?? 0) && !words.isEmpty && window != nil && UIApplication.shared.applicationState == .active && !UIAccessibility.isReduceMotionEnabled
+    let active = playing && position < maxWordEnd && !words.isEmpty && window != nil && !appResigning && UIApplication.shared.applicationState == .active && !UIAccessibility.isReduceMotionEnabled
     if active && clock == nil {
       let link = CADisplayLink(target: clockTarget, selector: #selector(LyricClockTarget.tick))
       link.preferredFramesPerSecond = 30; link.add(to: .main, forMode: .common); clock = link
@@ -517,7 +534,8 @@ final class NexusLyricLineView: ExpoView {
       context.restoreGState()
       for range in untimedRanges { drawInk(manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil), in: context) }
     }
-    let time = position + (playing && clock != nil ? min(1000 * rate, (CACurrentMediaTime() - anchor) * 1000 * rate) : 0)
+    let maxAdvance = max(1000.0 * rate, max(0.0, maxWordEnd - position) + 500.0)
+    let time = position + (playing && clock != nil ? min(maxAdvance, (CACurrentMediaTime() - anchor) * 1000 * rate) : 0)
     for word in words {
       let fraction = word.end > word.start ? min(1, max(0, (time - word.start) / (word.end - word.start))) : (time >= word.start ? 1.0 : 0.0)
       guard fraction > 0 else { continue }

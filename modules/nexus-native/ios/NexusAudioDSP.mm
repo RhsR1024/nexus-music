@@ -54,6 +54,9 @@ struct NexusTapStorage { std::shared_ptr<nexus::AudioDSP> core; };
   for(NSUInteger i=0;i<MIN(10,gains.count);i++) values[i]=gains[i].floatValue;
   _core->configure(enabled,values,static_cast<float>(preampDB));
 }
+- (void)setSpectrumActive:(BOOL)enabled {
+  _core->setSpectrumActive(enabled);
+}
 - (NSDictionary<NSString *,id> *)snapshot {
   auto bands=_core->spectrum(); NSMutableArray *values=[NSMutableArray arrayWithCapacity:32];
   for(float value:bands) [values addObject:@(value)];

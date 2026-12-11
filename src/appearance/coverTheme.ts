@@ -3,7 +3,7 @@ import {currentEntry} from '../domain/queue.ts';
 import type {Track} from '../domain/track.ts';
 import type {PlaybackState} from '../playback/controller.ts';
 
-interface Observable<T> {getSnapshot:()=>T;subscribe:(listener:()=>void)=>()=>void}
+interface Observable<T> {getSnapshot:()=>T;subscribe:(listener:()=>void)=>()=>void;subscribeMeta?:(listener:()=>void)=>()=>void}
 interface CoverPreferences {coverColor:boolean;globalBackgroundMotion?:boolean}
 export interface CoverTheme {color?:string;uri?:string;flowPalette?:FlowPalette;pending?:true}
 const empty:CoverTheme={};
@@ -22,7 +22,8 @@ export class CoverThemeStore {
   private colors:{color(uri:string):Promise<string>;flowPalette?(uri:string):Promise<readonly string[]>};
   constructor(playback:Observable<PlaybackState>,preferences:Observable<CoverPreferences>,covers:{loadTrack(track:Track,signal:AbortSignal):Promise<string|undefined>},colors:{color(uri:string):Promise<string>;flowPalette?(uri:string):Promise<readonly string[]>}){
     this.playback=playback;this.preferences=preferences;this.covers=covers;this.colors=colors;
-    this.unsubscribes=[playback.subscribe(this.refresh),preferences.subscribe(this.refresh)];this.refresh();
+    const subPlayback=playback.subscribeMeta??playback.subscribe;
+    this.unsubscribes=[subPlayback(this.refresh),preferences.subscribe(this.refresh)];this.refresh();
   }
   getSnapshot=()=>this.value;
   subscribe=(listener:()=>void)=>{this.listeners.add(listener);return()=>{this.listeners.delete(listener);};};

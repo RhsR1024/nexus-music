@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import {SystemMediaSession,type SystemMediaNative} from './systemMedia.ts';
 import type {CoverService} from '../providers/covers.ts';
 import type {LibraryStore} from '../storage/library.ts';
@@ -25,13 +26,27 @@ interface NativePlayback extends SystemMediaNative {
   configureMixWithOthers?(enabled:boolean):Promise<void>;
   configureFade?(enabled:boolean,durationMs:number):Promise<void>;
   configureEQ(enabled: boolean, gains: readonly number[], preampDB: number): Promise<void>;
+  setSpectrumEnabled?(enabled: boolean): Promise<void>;
+  setBackgroundProgressEnabled?(enabled: boolean): Promise<void>;
+  setAppForeground?(foreground: boolean): Promise<void>;
   addListener(event: string, callback: (event: Record<string, unknown>) => void): { remove(): void };
 }
 export class SpectrumStore {
   private value: { bands: readonly number[]; supported: boolean; headroomDB: number } = { bands: [], supported: false, headroomDB: 0 };
   private listeners = new Set<() => void>();
+  private onActiveChange?: (active: boolean) => void;
+  constructor(onActiveChange?: (active: boolean) => void) { this.onActiveChange = onActiveChange; }
   getSnapshot = () => this.value;
-  subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
+  hasListeners = () => this.listeners.size > 0;
+  subscribe = (listener: () => void) => {
+    const wasEmpty = this.listeners.size === 0;
+    this.listeners.add(listener);
+    if (wasEmpty) this.onActiveChange?.(true);
+    return () => {
+      this.listeners.delete(listener);
+      if (this.listeners.size === 0) this.onActiveChange?.(false);
+    };
+  };
   update(event: Record<string, unknown>) {
     this.value = { bands: Array.isArray(event.bands) ? event.bands.map(Number) : [], supported: event.supported === true, headroomDB: Number(event.headroomDB) || 0 };
     for (const listener of this.listeners) listener();
@@ -40,7 +55,37 @@ export class SpectrumStore {
 export function createPlaybackSession(resolver: MediaResolver, preferences: PreferenceStore,system:{covers:CoverService;library:LibraryStore}) {
   const native = requireNativeModule<NativePlayback>('NexusPlayback');
   const systemMedia=new SystemMediaSession(native,system.covers,system.library);
-  const spectrum = new SpectrumStore(),sleepStore=new SleepStore();
+  let appForeground = AppState.currentState === 'active';
+  let spectrumActive = false;
+  let appliedSpectrumEnabled: boolean | undefined;
+  let appliedBgProgress: boolean | undefined;
+  const syncNativePowerGates = () => {
+    const wantSpectrum = spectrumActive && appForeground;
+    if (wantSpectrum !== appliedSpectrumEnabled) {
+      appliedSpectrumEnabled = wantSpectrum;
+      void native.setSpectrumEnabled?.(wantSpectrum)?.catch(() => {});
+    }
+    const pref = preferences.getSnapshot();
+    const wantBgProgress = pref.systemLyricsEnabled || pref.floatingLyricsEnabled;
+    if (wantBgProgress !== appliedBgProgress) {
+      appliedBgProgress = wantBgProgress;
+      void native.setBackgroundProgressEnabled?.(wantBgProgress)?.catch(() => {});
+    }
+  };
+  const spectrum = new SpectrumStore(active => {
+    spectrumActive = active;
+    syncNativePowerGates();
+  }), sleepStore = new SleepStore();
+  void native.setAppForeground?.(appForeground)?.catch(() => {});
+  syncNativePowerGates();
+  AppState.addEventListener('change', nextState => {
+    const fg = nextState === 'active';
+    if (fg !== appForeground) {
+      appForeground = fg;
+      void native.setAppForeground?.(fg)?.catch(() => {});
+      syncNativePowerGates();
+    }
+  });
   // Keep the native player's rate in sync with the persisted preference so a
   // relaunch or a change from the settings page applies immediately.
   let appliedRate=preferences.getSnapshot().rate,appliedMix=preferences.getSnapshot().mixWithOtherAudio;
@@ -53,6 +98,7 @@ export function createPlaybackSession(resolver: MediaResolver, preferences: Pref
     if(snapshot.rate!==appliedRate){appliedRate=snapshot.rate;void native.configureRate(appliedRate).catch(()=>{});}
     if(snapshot.mixWithOtherAudio!==appliedMix){appliedMix=snapshot.mixWithOtherAudio;void native.configureMixWithOthers?.(appliedMix)?.catch(()=>{});}
     if(snapshot.playbackFadeEnabled!==appliedFadeEnabled||snapshot.playbackFadeDurationMs!==appliedFadeMs){appliedFadeEnabled=snapshot.playbackFadeEnabled;appliedFadeMs=snapshot.playbackFadeDurationMs;void native.configureFade?.(appliedFadeEnabled,appliedFadeMs)?.catch(()=>{});}
+    syncNativePowerGates();
   });
   native.addListener('sleep',sleepStore.update);
   void native.sleepSnapshot().then(sleepStore.update).catch(()=>{});
@@ -74,10 +120,10 @@ export function createPlaybackSession(resolver: MediaResolver, preferences: Pref
     seek: (seconds, token) => safe(native.seek(seconds, token.entryId, token.generation), token),
   }, emptyQueue);
   let previousIntent=controller.getSnapshot().intent;
-  controller.subscribe(()=>{const intent=controller.getSnapshot().intent;if(intent==='paused'&&previousIntent==='playing')spectrum.update({...spectrum.getSnapshot(),bands:[]});previousIntent=intent;});
+  controller.subscribeMeta(()=>{const intent=controller.getSnapshot().intent;if(intent==='paused'&&previousIntent==='playing')spectrum.update({...spectrum.getSnapshot(),bands:[]});previousIntent=intent;});
   const shuffle=new ShuffleNavigator();
   let lastShuffle=preferences.getSnapshot().shuffle;
-  controller.subscribe(()=>{if(preferences.getSnapshot().shuffle)shuffle.observe(controller.getSnapshot().queue);});
+  controller.subscribeMeta(()=>{if(preferences.getSnapshot().shuffle)shuffle.observe(controller.getSnapshot().queue);});
   preferences.subscribe(()=>{const enabled=preferences.getSnapshot().shuffle;if(enabled!==lastShuffle){shuffle.reset();lastShuffle=enabled;}if(enabled)shuffle.observe(controller.getSnapshot().queue);});
   const next = (direction: 1 | -1 = 1) => {
     const state = controller.getSnapshot(), settings = preferences.getSnapshot();
@@ -97,7 +143,7 @@ export function createPlaybackSession(resolver: MediaResolver, preferences: Pref
   // whose resolution fails skips to the next entry along the same repeat and
   // shuffle path, up to a bounded run before surfacing the failure.
   let skipFailures = 0;
-  controller.subscribe(()=>{if(controller.getSnapshot().phase==='ready')skipFailures=0;});
+  controller.subscribeMeta(()=>{if(controller.getSnapshot().phase==='ready')skipFailures=0;});
   controller.setResolveFailureHandler(queue => {
     const settings = preferences.getSnapshot();
     if (!settings.smartSkipOnFailure) { skipFailures = 0; return false; }

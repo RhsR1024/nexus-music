@@ -19,7 +19,7 @@ function elapsed(run:PlaybackTraceRun,event:PlaybackTraceEvent){
 
 export function PlaybackDiagnostics({services}:{services:Services}){
   const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),styles=makeStyles(theme);
-  const state=useSyncExternalStore(services.playback.controller.subscribe,services.playback.controller.getSnapshot);
+  const state=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   const entry=currentEntry(state.queue),runs=state.diagnostics.slice(-6).reverse();
   const [shareError,setShareError]=useState('');
   const retry=()=>{

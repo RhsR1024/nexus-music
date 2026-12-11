@@ -105,15 +105,23 @@ export function Vinyl({services,track,width,playing}:{services:Services;track:Tr
     </View>
   </View>;
 }
+const emptySpectrumSubscribe=()=>()=>{};
+const emptySpectrumSnapshot={bands:[] as readonly number[],supported:false,headroomDB:0};
 export function FrequencyHalo({services,playing,children}:PropsWithChildren<{services:Services;playing:boolean}>){
-  const spectrum=useSyncExternalStore(services.playback.spectrum.subscribe,services.playback.spectrum.getSnapshot);
+  const visible=usePresentationVisible();
+  const [foreground,setForeground]=useState(AppState.currentState==='active');
+  const activeSpectrum=playing&&visible&&foreground;
+  const spectrum=useSyncExternalStore(
+    activeSpectrum?services.playback.spectrum.subscribe:emptySpectrumSubscribe,
+    activeSpectrum?services.playback.spectrum.getSnapshot:()=>emptySpectrumSnapshot,
+  );
   const controller=services.playback.controller,state=useSyncExternalStore(controller.subscribe,controller.getSnapshot);
   const gesture=useRef(new RingSeekGesture()).current,[preview,setPreview]=useState<number>();
   const token=state.phase==='ready'&&state.token?JSON.stringify(state.token):undefined;
   const current=()=>{const value=controller.getSnapshot();return {token:value.phase==='ready'&&value.token?JSON.stringify(value.token):undefined,duration:value.duration};};
   useEffect(()=>{setPreview(gesture.preview(token,state.duration));},[gesture,token,state.duration]);
   useEffect(()=>()=>gesture.cancel(),[gesture]);
-  useEffect(()=>{const listener=AppState.addEventListener('change',value=>{if(value!=='active'){gesture.cancel();setPreview(undefined);}});return()=>listener.remove();},[gesture]);
+  useEffect(()=>{const listener=AppState.addEventListener('change',value=>{setForeground(value==='active');if(value!=='active'){gesture.cancel();setPreview(undefined);}});return()=>listener.remove();},[gesture]);
   const cancel=()=>{gesture.cancel();setPreview(undefined);};
   const fraction=(event:GestureResponderEvent)=>ringFraction(event.nativeEvent.locationX,event.nativeEvent.locationY,152,26);
   const clock=(seconds:number)=>`${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2,'0')}`;

@@ -9,7 +9,13 @@ import {EQPresetCard} from './EQPresetCard.tsx';
 import {builtInEQ} from '../domain/equalizer.ts';
 
 export function EqualizerSettings({services}:{services:Services}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),styles=useThemedStyles(makeStyles),value=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot),spectrum=useSyncExternalStore(services.playback.spectrum.subscribe,services.playback.spectrum.getSnapshot);
+  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),styles=useThemedStyles(makeStyles),value=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
+  const spectrumMeta=useSyncExternalStore(
+    services.playback.spectrum.subscribe,
+    ()=>{const sp=services.playback.spectrum.getSnapshot();return `${sp.supported?1:0}:${sp.headroomDB.toFixed(1)}`;},
+  );
+  const spectrumSupported=spectrumMeta.startsWith('1:');
+  const spectrumHeadroom=spectrumMeta.slice(2);
   const [name,setName]=useState(''),[error,setError]=useState(''),[gridWidth,setGridWidth]=useState(0);
   const {fontScale}=useWindowDimensions(),cardWidth=gridWidth>=300&&fontScale<=1.4?(gridWidth-10)/2:gridWidth;
   const update=(patch:Parameters<typeof services.preferences.update>[0])=>{void services.preferences.update(patch).then(()=>setError('')).catch(reason=>setError(reason instanceof Error?reason.message:'保存失败'));};
@@ -19,7 +25,7 @@ export function EqualizerSettings({services}:{services:Services}){
       <View style={styles.enableRow}>
         <View style={styles.enableCopy}>
           <Text style={styles.panelTitle}>均衡器</Text>
-          <Text style={styles.caption}>{spectrum.supported?`开启后应用当前曲线 · 前级余量 ${spectrum.headroomDB.toFixed(1)} dB`:'开启后应用当前曲线；不支持处理的媒体会明确提示'}</Text>
+          <Text style={styles.caption}>{spectrumSupported?`开启后应用当前曲线 · 前级余量 ${spectrumHeadroom} dB`:'开启后应用当前曲线；不支持处理的媒体会明确提示'}</Text>
         </View>
         <Switch accessibilityLabel="启用均衡器" value={value.eqEnabled} onValueChange={eqEnabled=>update({eqEnabled})} trackColor={s.switchTrack} thumbColor={s.switchThumb(value.eqEnabled)}/>
       </View>

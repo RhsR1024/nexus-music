@@ -1,4 +1,4 @@
-import {memo} from 'react';
+import {memo,useMemo} from 'react';
 import {requireNativeView} from 'expo';
 import {StyleSheet,Text,View,useWindowDimensions,type TextStyle,type ViewProps} from 'react-native';
 import type {StageStyle} from '../app/preferences.ts';
@@ -18,8 +18,15 @@ export const NativeLyricLine=memo(function NativeLyricLine({line,position,playin
   const rubyAfterInset=line.words?.some(word=>word.rubyAfter?.trim())?rubyHeight:0;
   const rubyLineSpacing=fontScale>1.8||line.words?.some(word=>word.rubyAlign==='withBase')?rubyInset+rubyAfterInset:0;
   const measured=line.words?.some(word=>word.style);
+  const hasTimedCues=Boolean(line.words?.length||line.timedCues?.length);
+  const effectivePosition=hasTimedCues?position:0;
+  const effectivePlaying=hasTimedCues&&playing;
+  const configuration=useMemo(
+    ()=>JSON.stringify({text:line.text,words:line.words,timedCues:line.timedCues,position:effectivePosition,playing:effectivePlaying,rate,size:points,color,center,fontURI,lineHeight,blur,emphasis,stageStyle,weight,embolden,maxLines,rubyInset,rubyAfterInset,rubyLineSpacing}),
+    [line.text,line.words,line.timedCues,effectivePosition,effectivePlaying,rate,points,color,center,fontURI,lineHeight,blur,emphasis,stageStyle,weight,embolden,maxLines,rubyInset,rubyAfterInset,rubyLineSpacing],
+  );
   return <View pointerEvents="none" style={rubyInset||rubyAfterInset?{...(rubyInset?{paddingTop:rubyInset}:{}),...(rubyAfterInset?{paddingBottom:rubyAfterInset}:{})}:undefined}><Text accessible={false} allowFontScaling={false} numberOfLines={maxLines} style={{fontSize:points,lineHeight:Math.ceil(points*lineHeight)+rubyLineSpacing,fontFamily:font,fontWeight:font?'400':weight,textAlign:center?'center':'left',opacity:0}}>{measured&&line.words?line.words.map((word,index)=><Text key={index} style={measurementStyle(word.style)}>{word.text}</Text>):line.text}</Text>
-    <NativeLine testID={line.words?'native-word-lyrics':line.timedCues?.length?'native-sparse-lyrics':'native-lyric-line'} accessible={false} style={StyleSheet.absoluteFill} configuration={JSON.stringify({text:line.text,words:line.words,timedCues:line.timedCues,position,playing,rate,size:points,color,center,fontURI,lineHeight,blur,emphasis,stageStyle,weight,embolden,maxLines,rubyInset,rubyAfterInset,rubyLineSpacing})}/>
+    <NativeLine testID={line.words?'native-word-lyrics':line.timedCues?.length?'native-sparse-lyrics':'native-lyric-line'} accessible={false} style={StyleSheet.absoluteFill} configuration={configuration}/>
   </View>;
 });
 function measurementStyle(style:NonNullable<NonNullable<LyricLine['words']>[number]['style']>|undefined):TextStyle|undefined {

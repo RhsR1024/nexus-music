@@ -36,7 +36,7 @@ const clock=(seconds:number)=>`${Math.floor(Math.max(0,seconds)/60)}:${String(Ma
 
 export function ArtworkBackdrop({services,track,photo=false}:{services:Services;track:Track;photo?:boolean}){
   const {width,height}=useWindowDimensions();
-  const preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot),playback=useSyncExternalStore(services.playback.controller.subscribe,services.playback.controller.getSnapshot);
+  const preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot),playback=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   const assets=useVisualAssets(services),custom=useVisualImage(services,assets.photo);
   const [artwork,setArtwork]=useState<{key:string;uri:string}>(),[failedImages,setFailedImages]=useState<readonly string[]>([]),[tint,setTint]=useState('#183647'),[mesh,setMesh]=useState<readonly string[]>();
   const key=JSON.stringify([track.origin,track.artwork,track.metadata.davVersion,track.metadata.coverArtId]);
@@ -47,12 +47,13 @@ export function ArtworkBackdrop({services,track,photo=false}:{services:Services;
   useEffect(()=>{let valid=true;setMesh(undefined);if(uri&&preferences.coverColor)void services.visualColors.flowPalette(uri).then(palette=>{if(valid)setMesh(meshPalette(undefined,palette));}).catch(()=>{});return()=>{valid=false;};},[services,uri,preferences.coverColor]);
   const blur=preferences.playerBlur;
   const d=preferences.playerDarkness;
+  const backdropMoving=preferences.dynamicBackground&&playback.phase==='ready'&&playback.intent==='playing'&&!playback.buffering;
   // Photo skin displays the crisp uncropped cover/portrait across the upper half (~52% height)
   // rather than stretching a square artwork to full screen height (which caused blur & cropping).
   const photoHeroHeight=Math.max(260,Math.min(Math.round(width*1.08),Math.round(height*0.54)));
   return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:tint}]}>
-    {uri&&<MotionImage uri={uri} blur={photo?Math.max(28,blur):blur} opacity={preferences.coverColor?.54:1} moving={preferences.dynamicBackground&&playback.phase==='ready'&&playback.intent==='playing'&&!playback.buffering} onError={()=>setFailedImages(previous=>previous.includes(uri)?previous:[...previous.slice(-3),uri])}/>}
-    {mesh&&<AmbientMeshGradient colors={mesh} identity={key} moving={preferences.dynamicBackground&&playback.phase==='ready'&&playback.intent==='playing'&&!playback.buffering} pending={false} dark/>}
+    {uri&&!mesh&&<MotionImage uri={uri} blur={photo?Math.max(28,blur):blur} opacity={preferences.coverColor?.54:1} moving={backdropMoving} onError={()=>setFailedImages(previous=>previous.includes(uri)?previous:[...previous.slice(-3),uri])}/>}
+    {mesh&&<AmbientMeshGradient colors={mesh} identity={key} moving={backdropMoving} pending={false} dark/>}
     <LinearGradient colors={photo?[`rgba(8,10,14,${Math.max(.26,d*.55)})`,`rgba(8,10,14,${Math.min(.80,d+.12)})`,`rgba(6,8,12,${Math.min(.92,d+.26)})`]:[`rgba(10,14,22,${Math.max(.18,d*.52)})`,`rgba(10,14,22,${Math.min(.62,d*.74)})`,`rgba(10,14,22,${Math.min(.72,d+.12)})`]} style={StyleSheet.absoluteFill}/>
     {photo&&uri&&<PhotoMask testID="photo-hero-mask" pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,height:photoHeroHeight}}>
       <Image testID="photo-hero-image" source={{uri}} resizeMode="cover" onError={()=>setFailedImages(previous=>previous.includes(uri)?previous:[...previous.slice(-3),uri])} style={StyleSheet.absoluteFill}/>
@@ -61,8 +62,19 @@ export function ArtworkBackdrop({services,track,photo=false}:{services:Services;
   </View>;
 }
 
+function WaveTimeRow({services,qualityLabel,onQuality}:{services:Services;qualityLabel:string;onQuality?:()=>void}){
+  const controller=services.playback.controller;
+  const state=useSyncExternalStore(controller.subscribe,controller.getSnapshot);
+  const timeline=playbackTimeline(state);
+  return <View accessible accessibilityRole="adjustable" accessibilityLabel="播放进度" accessibilityState={{disabled:!timeline.seekable}} accessibilityValue={{min:0,max:Math.floor(timeline.duration),now:Math.floor(timeline.position),text:`${clock(timeline.position)} / ${clock(timeline.duration)}`}} accessibilityActions={[{name:'increment'},{name:'decrement'}]} onAccessibilityAction={event=>{if(timeline.seekable)controller.seek(state.position+(event.nativeEvent.actionName==='increment'?10:-10));}} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:2}}>
+    <Text style={styles.waveTime}>{clock(timeline.position)}</Text>
+    <QualityPill label={qualityLabel} dark onPress={()=>onQuality?.()}/>
+    <Text style={styles.waveTime}>−{clock(Math.max(0,timeline.duration-timeline.position))}</Text>
+  </View>;
+}
+
 export function ModernPlayer({services,track,favoriteTrack,lyricTrack,font,layout,onMore,onStyle,onLyricsSettings,onLyricSource,onQueue,onComments,onSleep,onPlaylist,onArtistPress,onQuality,onNotify,onChromeHiddenChange,visible=true}:{services:Services;track:Track;favoriteTrack:Track;lyricTrack:Track;font?:string;layout:Exclude<PlayerLayout,'classic'>;onMore:()=>void;onStyle:()=>void;onLyricsSettings?:()=>void;onLyricSource?:()=>void;onQueue?:()=>void;onComments?:()=>void;onSleep?:()=>void;onPlaylist?:()=>void;onArtistPress?:(artist:TrackArtistRef)=>void;onQuality?:()=>void;onNotify?:(msg:string)=>void;onChromeHiddenChange?:(hidden:boolean)=>void;visible?:boolean}){
-  const state=useSyncExternalStore(services.playback.controller.subscribe,services.playback.controller.getSnapshot);
+  const state=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   const status=useStablePlaybackStatus(state,{resolving:'正在选择可用音源…',buffering:'正在缓冲…'});
   const preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
   useSyncExternalStore(services.songFavorites.subscribe,services.songFavorites.getSnapshot);
@@ -163,7 +175,6 @@ export function ModernPlayer({services,track,favoriteTrack,lyricTrack,font,layou
     </View>;
   }
   // Wave skin (IMG_4867 / 08-wave.png): square artwork cleanly below top chrome, centered metadata & lyrics, time+FLAC row, single-ring FrequencyHalo, 5-icon footer.
-  const timeline=playbackTimeline(state);
   const waveSide=Math.max(1,Math.min(width-64,344,height*.34));
   const waveRadius=Math.max(18,Math.min(28,preferences.coverRadius));
   const waveTransport=<Pressable accessibilityRole="button" accessibilityLabel={state.intent==='playing'?'暂停':'播放'} onPress={()=>{if(state.intent==='playing')controller.pause();else void controller.play();}} style={{width:72,height:72,alignItems:'center',justifyContent:'center'}}>{state.intent==='playing'?<View style={{flexDirection:'row',gap:7.5}}><View style={{width:7.5,height:27,borderRadius:3.75,backgroundColor:'#FFFFFF'}}/><View style={{width:7.5,height:27,borderRadius:3.75,backgroundColor:'#FFFFFF'}}/></View>:<Ionicons name="play" size={38} color="#FFFFFF" style={{marginLeft:4}}/>}</Pressable>;
@@ -193,11 +204,7 @@ export function ModernPlayer({services,track,favoriteTrack,lyricTrack,font,layou
       <Pressable accessibilityRole="button" accessibilityLabel="展开完整歌词" onPress={()=>setInlineLyrics(true)} testID="player-lyric-viewport" collapsable={false} style={{height:100,overflow:'hidden',justifyContent:'center'}}><Lyrics services={services} track={lyricTrack} font={font} visibleLines={3} presentation="wave" chrome={false}/></Pressable>
     </>}
     <View style={{minHeight:19,justifyContent:'center'}}>{!!status.text&&<Text accessibilityLiveRegion="polite" style={[styles.small,{textAlign:'center'}]}>{status.text}</Text>}</View>
-    <View accessible accessibilityRole="adjustable" accessibilityLabel="播放进度" accessibilityState={{disabled:!timeline.seekable}} accessibilityValue={{min:0,max:Math.floor(timeline.duration),now:Math.floor(timeline.position),text:`${clock(timeline.position)} / ${clock(timeline.duration)}`}} accessibilityActions={[{name:'increment'},{name:'decrement'}]} onAccessibilityAction={event=>{if(timeline.seekable)controller.seek(state.position+(event.nativeEvent.actionName==='increment'?10:-10));}} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:2}}>
-      <Text style={styles.waveTime}>{clock(timeline.position)}</Text>
-      <QualityPill label={qualityLabel} dark onPress={()=>onQuality?.()}/>
-      <Text style={styles.waveTime}>−{clock(Math.max(0,timeline.duration-timeline.position))}</Text>
-    </View>
+    <WaveTimeRow services={services} qualityLabel={qualityLabel} onQuality={onQuality}/>
     <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-around'}}>
       <Pressable accessibilityRole="button" accessibilityLabel="上一首" onPress={()=>services.playback.next(-1)} style={{minWidth:48,minHeight:48,alignItems:'center',justifyContent:'center'}}><SkipGlyph direction="back" width={19} height={24} gap={3.5} color="#FFFFFF"/></Pressable>
       <FrequencyHalo services={services} playing={state.intent==='playing'&&!state.buffering}>{waveTransport}</FrequencyHalo>

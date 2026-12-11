@@ -23,6 +23,12 @@ final class NativePlaybackEngine {
   private var fadeGeneration = 0
   private var isFadingOutStop = false
   private var activeItem: AVPlayerItem?
+  private var activeAudioTrack: AVAssetTrack?
+  private var audioMixAttached = false
+  private var spectrumEnabled = true
+  private var backgroundProgressEnabled = false
+  private var appForeground = true
+  private var progressIntervalSec = 0.0
   private var fadingOutLoader: AudioResourceLoader?
   private var fadingOutAlias: URL?
   private var fadingOutLocalURL: URL?
@@ -44,6 +50,7 @@ final class NativePlaybackEngine {
   private var durationObservation: NSKeyValueObservation?
   private var playerObservation: NSKeyValueObservation?
   private var endObserver: NSObjectProtocol?, interruption: NSObjectProtocol?, routeObserver: NSObjectProtocol?
+  private var lifecycleObservers: [NSObjectProtocol] = []
   private var progress: Any?, spectrumTimer: Timer?
   private var listeningTimer:Timer?
   private var remoteTargets: [(MPRemoteCommand, Any)] = []
@@ -62,14 +69,14 @@ final class NativePlaybackEngine {
   init(muted: Bool = false, emit: @escaping (String, [String: Any]) -> Void) {
     self.emit = emit
     player.isMuted = muted
-    progress = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main) { [weak self] _ in self?.report("progress") }
-    listeningTimer=Timer.scheduledTimer(withTimeInterval:5,repeats:true){[weak self]_ in guard let self,self.player.rate>0 else{return};self.report("listening")}
-    playerObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in DispatchQueue.main.async { self?.report("status") } }
-    spectrumTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-      guard let self, self.player.rate > 0, let dsp = self.dsp else { return }
-      var snapshot = dsp.snapshot()
-      snapshot["entryId"] = self.entryID; snapshot["generation"] = self.generation
-      self.emit("spectrum", snapshot)
+    #if os(iOS)
+    appForeground = UIApplication.shared.applicationState != .background
+    #endif
+    playerObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
+      DispatchQueue.main.async {
+        self?.syncTimers()
+        self?.report("status")
+      }
     }
     #if os(iOS)
     interruption = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] notification in
@@ -80,6 +87,15 @@ final class NativePlaybackEngine {
       guard let self, (notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
       self.remotePause()
     }
+    lifecycleObservers.append(NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.setAppForeground(false)
+    })
+    lifecycleObservers.append(NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.setAppForeground(true)
+    })
+    lifecycleObservers.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.setAppForeground(true)
+    })
     #endif
     let commands = MPRemoteCommandCenter.shared()
     for (command, action) in [(commands.playCommand, "play"), (commands.pauseCommand, "pause"), (commands.togglePlayPauseCommand, "toggle"), (commands.nextTrackCommand, "next"), (commands.previousTrackCommand, "previous")] {
@@ -205,8 +221,14 @@ final class NativePlaybackEngine {
           self.knownDuration = loadedDuration.isFinite && loadedDuration > 0 ? loadedDuration : 0
           let item = AVPlayerItem(asset: asset), dsp = NexusAudioDSP()
           dsp.configure(enabled: self.eqEnabled, gains: self.gains.map(NSNumber.init(value:)), preampDB: self.preampDB)
-          if let track = tracks.first { item.audioMix = dsp.audioMix(for: track) }
+          let wantSpectrum = self.spectrumEnabled && self.appForeground
+          dsp.setSpectrumActive(wantSpectrum)
+          let audioTrack = tracks.first
+          let attachTap = self.eqEnabled || wantSpectrum
+          if attachTap, let track = audioTrack { item.audioMix = dsp.audioMix(for: track) }
           self.dsp = dsp
+          self.activeAudioTrack = audioTrack
+          self.audioMixAttached = attachTap && item.audioMix != nil
           self.durationObservation = item.observe(\.duration, options: [.new]) { [weak self] item, _ in
             DispatchQueue.main.async {
               guard let self, self.player.currentItem === item, self.entryID == id else { return }
@@ -245,6 +267,7 @@ final class NativePlaybackEngine {
             self.activeItem = item
             self.player.volume = (self.fadeEnabled && self.fadeDurationMs >= 100 && self.targetVolume > 0) ? 0 : self.targetVolume
             self.player.replaceCurrentItem(with: item)
+            self.syncAudioProcessing()
             self.updateNowPlaying()
           }
           if self.isFadingOutStop && self.player.rate > 0 && self.player.volume > 0.03 {
@@ -323,6 +346,8 @@ final class NativePlaybackEngine {
       player.volume = targetVolume
       player.play(); player.rate = playbackRate
     }
+    syncTimers()
+    updateNowPlaying()
     report("progress")
   }
   func configureFade(_ enabled: Bool, _ durationMs: Int) {
@@ -364,12 +389,12 @@ final class NativePlaybackEngine {
         self.player.volume = startVolume * ratio * ratio
         if currentStep >= steps {
           timer.invalidate(); self.fadeTimer = nil
-          self.player.pause(); self.player.volume = self.targetVolume; self.report("paused")
+          self.player.pause(); self.player.volume = self.targetVolume; self.syncTimers(); self.report("paused")
         }
       }
       return
     }
-    player.pause(); player.volume = targetVolume; report("paused")
+    player.pause(); player.volume = targetVolume; syncTimers(); report("paused")
     if player.currentItem == nil { loading?.cancel(); loading = nil; loader?.destroy(); loader = nil }
   }
   private func remotePause() {
@@ -381,7 +406,8 @@ final class NativePlaybackEngine {
     guard newGeneration >= generation else { return }
     report("stopped")
     if !preservingSleep { sleepTimer.trackChanged(to: "") }
-    generation = newGeneration; wantsPlay = false; activeItem = nil; loading?.cancel(); loading = nil
+    generation = newGeneration; wantsPlay = false; activeItem = nil; activeAudioTrack = nil; audioMixAttached = false; loading?.cancel(); loading = nil
+    syncTimers()
     observation = nil; durationObservation = nil; if let endObserver { NotificationCenter.default.removeObserver(endObserver) }; endObserver = nil
     let shouldSmoothFadeOut = !preservingSleep && fadeEnabled && fadeDurationMs >= 100 && player.rate > 0 && player.volume > 0.01
     if shouldSmoothFadeOut {
@@ -453,7 +479,7 @@ final class NativePlaybackEngine {
     if #available(iOS 16.0, *) { player.defaultRate = playbackRate }
     // Setting `rate` on a paused player would resume it, so only adjust an
     // item that is already playing.
-    if wantsPlay && player.rate > 0 { player.rate = playbackRate }
+    if wantsPlay && player.rate > 0 { player.rate = playbackRate; updateNowPlaying() }
   }
   func configureVolume(_ value: Double) {
     guard value.isFinite else { return }
@@ -470,6 +496,87 @@ final class NativePlaybackEngine {
     guard preamp.isFinite, values.count == 10, values.allSatisfy({ $0.isFinite }) else { return }
     preampDB = min(12, max(-12, preamp)); eqEnabled = enabled; gains = values.map { min(12, max(-12, $0)) }
     dsp?.configure(enabled: enabled, gains: gains.map(NSNumber.init(value:)), preampDB: preampDB)
+    syncAudioProcessing()
+  }
+  func setSpectrumEnabled(_ enabled: Bool) {
+    guard spectrumEnabled != enabled else { return }
+    spectrumEnabled = enabled
+    syncAudioProcessing()
+  }
+  func setBackgroundProgressEnabled(_ enabled: Bool) {
+    guard backgroundProgressEnabled != enabled else { return }
+    backgroundProgressEnabled = enabled
+    syncTimers()
+  }
+  func setAppForeground(_ foreground: Bool) {
+    guard appForeground != foreground else { return }
+    let returning = foreground && !appForeground
+    appForeground = foreground
+    syncAudioProcessing()
+    if returning && activeItem != nil && player.currentItem === activeItem && !isFadingOutStop {
+      report("progress")
+    }
+  }
+  private func syncAudioProcessing() {
+    let wantSpectrum = spectrumEnabled && appForeground
+    let needTap = eqEnabled || wantSpectrum
+    dsp?.setSpectrumActive(wantSpectrum)
+    if let item = activeItem, player.currentItem === item, !isFadingOutStop, let dsp {
+      if needTap && !audioMixAttached, let track = activeAudioTrack {
+        item.audioMix = dsp.audioMix(for: track)
+        audioMixAttached = item.audioMix != nil
+      } else if !needTap && audioMixAttached {
+        item.audioMix = nil
+        audioMixAttached = false
+      }
+    }
+    syncTimers()
+  }
+  private func syncTimers() {
+    let hasItem = activeItem != nil && player.currentItem === activeItem && !isFadingOutStop && !entryID.isEmpty
+    let isPlaying = hasItem && (player.rate > 0 || wantsPlay)
+    // Progress timer: 250ms foreground, 500ms background only when live lyrics need it, else off.
+    let desiredInterval: Double
+    if !isPlaying {
+      desiredInterval = 0
+    } else if appForeground {
+      desiredInterval = 0.25
+    } else if backgroundProgressEnabled {
+      desiredInterval = 0.5
+    } else {
+      desiredInterval = 0
+    }
+    if desiredInterval != progressIntervalSec {
+      if let progress { player.removeTimeObserver(progress); self.progress = nil }
+      progressIntervalSec = desiredInterval
+      if desiredInterval > 0 {
+        progress = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: desiredInterval, preferredTimescale: 600), queue: .main) { [weak self] _ in
+          self?.report("progress")
+        }
+      }
+    }
+    // Spectrum timer: strictly on-demand while playing in foreground with active consumer.
+    let wantSpectrumTimer = hasItem && player.rate > 0 && spectrumEnabled && appForeground && dsp != nil
+    if wantSpectrumTimer && spectrumTimer == nil {
+      spectrumTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+        guard let self, self.player.rate > 0, self.spectrumEnabled, self.appForeground, let dsp = self.dsp else { return }
+        var snapshot = dsp.snapshot()
+        snapshot["entryId"] = self.entryID; snapshot["generation"] = self.generation
+        self.emit("spectrum", snapshot)
+      }
+    } else if !wantSpectrumTimer && spectrumTimer != nil {
+      spectrumTimer?.invalidate(); spectrumTimer = nil
+    }
+    // Listening stats flush: every 20s only while actively playing (pause/end/stop flush immediately).
+    let wantListeningTimer = hasItem && player.rate > 0
+    if wantListeningTimer && listeningTimer == nil {
+      listeningTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
+        guard let self, self.player.rate > 0 else { return }
+        self.report("listening")
+      }
+    } else if !wantListeningTimer && listeningTimer != nil {
+      listeningTimer?.invalidate(); listeningTimer = nil
+    }
   }
   private func report(_ kind: String, _ extra: [String: Any] = [:]) {
     let itemReadyForCurrentEntry = activeItem != nil && player.currentItem === activeItem && !isFadingOutStop
@@ -486,7 +593,9 @@ final class NativePlaybackEngine {
       "position": seconds.isFinite && seconds >= 0 ? seconds : 0, "duration": duration.isFinite ? duration : 0,
       "playing": itemReadyForCurrentEntry && player.rate > 0, "buffering": isBuffering,
       "listeningSession": listeningSession, "listenedMs": listenedSeconds * 1000].merging(extra) { _, latest in latest })
-    updateNowPlaying()
+    if kind != "progress" && kind != "listening" {
+      updateNowPlaying()
+    }
   }
   private func updateNowPlaying() {
     guard !entryID.isEmpty else { return }
@@ -510,9 +619,10 @@ final class NativePlaybackEngine {
   }
   func dispose() {
     sleepTimer.dispose(); fadeEnabled = false; stop(generation + 1); releaseFadingOutResources(); spectrumTimer?.invalidate(); spectrumTimer = nil;listeningTimer?.invalidate();listeningTimer=nil
-    if let progress { player.removeTimeObserver(progress) }; progress = nil
+    if let progress { player.removeTimeObserver(progress) }; progress = nil; progressIntervalSec = 0
     playerObservation = nil
-    for observer in [interruption, routeObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
+    for observer in [interruption, routeObserver].compactMap({ $0 }) + lifecycleObservers { NotificationCenter.default.removeObserver(observer) }
+    lifecycleObservers.removeAll()
     for (command, target) in remoteTargets { command.removeTarget(target) }; remoteTargets.removeAll()
   }
 }

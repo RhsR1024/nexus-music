@@ -17,7 +17,7 @@ import {useStablePlaybackStatus} from './usePlaybackStatus.ts';
 
 export function PhotoPlayer({services,track,favoriteTrack,lyricTrack,font,visible,onMore,onStyle,onQueue,onArtistPress,onNotify}:{services:Services;track:Track;favoriteTrack:Track;lyricTrack:Track;font?:string;visible:boolean;onMore:()=>void;onStyle:()=>void;onQueue?:()=>void;onArtistPress?:(artist:TrackArtistRef)=>void;onNotify?:(msg:string)=>void}){
   const {width,height,fontScale}=useWindowDimensions(),insets=useSafeAreaInsets(),columns=width>height&&width>=600&&fontScale<1.8;
-  const state=useSyncExternalStore(services.playback.controller.subscribe,services.playback.controller.getSnapshot),controller=services.playback.controller;
+  const state=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot),controller=services.playback.controller;
   const status=useStablePlaybackStatus(state,{resolving:'正在选择可用音源…',buffering:'正在缓冲…'});
   const prefs=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
   useSyncExternalStore(services.songFavorites.subscribe,services.songFavorites.getSnapshot);

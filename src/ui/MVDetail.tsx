@@ -67,7 +67,7 @@ function Page({
   const theme = useTheme();
   const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
   const visible = usePresentationVisible();
-  const playback = useSyncExternalStore(services.playback.controller.subscribe, services.playback.controller.getSnapshot);
+  const playback = useSyncExternalStore(services.playback.controller.subscribeMeta, services.playback.controller.getMetaSnapshot);
 
   const [mode, setMode] = useState<'resolving' | 'native' | 'web'>(platform === 'wy' ? 'resolving' : 'web');
   const [resolution, setResolution] = useState<VideoResolution>(1080);

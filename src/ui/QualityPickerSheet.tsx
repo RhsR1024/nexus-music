@@ -101,7 +101,7 @@ export function QualityPickerSheet({
   const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
   const insets = useSafeAreaInsets();
   const preferences = useSyncExternalStore(services.preferences.subscribe, services.preferences.getSnapshot);
-  const playback = useSyncExternalStore(services.playback.controller.subscribe, services.playback.controller.getSnapshot);
+  const playback = useSyncExternalStore(services.playback.controller.subscribeMeta, services.playback.controller.getMetaSnapshot);
   const [switching, setSwitching] = useState<Quality | null>(null);
   const [error, setError] = useState('');
 

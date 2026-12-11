@@ -1,19 +1,28 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Animated, Easing, View } from 'react-native';
+import { ActivityIndicator, Animated, AppState, Easing, View } from 'react-native';
 import type { Services } from '../app/services.ts';
 import { currentEntry } from '../domain/queue.ts';
 import { trackKey, type Track } from '../domain/track.ts';
 import { resolveTrackRowPlayState, type TrackRowPlayState } from '../domain/trackRowPlayback.ts';
+import { usePresentationVisible } from './AdaptiveModal.tsx';
 
 export { resolveTrackRowPlayState, type TrackRowPlayState };
 
 export function PlayingWaveBars({ color, paused = false, size = 16 }: { color: string; paused?: boolean; size?: number }) {
+  const visible = usePresentationVisible();
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const b0 = useRef(new Animated.Value(0.45)).current;
   const b1 = useRef(new Animated.Value(0.85)).current;
   const b2 = useRef(new Animated.Value(0.55)).current;
 
   useEffect(() => {
-    if (paused) {
+    const sub = AppState.addEventListener('change', next => setForeground(next === 'active'));
+    return () => sub.remove();
+  }, []);
+
+  const animate = !paused && visible && foreground;
+  useEffect(() => {
+    if (!animate) {
       b0.setValue(0.42);
       b1.setValue(0.72);
       b2.setValue(0.52);
@@ -34,7 +43,7 @@ export function PlayingWaveBars({ color, paused = false, size = 16 }: { color: s
     ];
     anims.forEach(a => a.start());
     return () => anims.forEach(a => a.stop());
-  }, [paused, b0, b1, b2]);
+  }, [animate, b0, b1, b2]);
 
   const barW = Math.max(2.5, Math.round(size * 0.19));
   return (
@@ -93,8 +102,8 @@ export function TrackPlaybackIndicator({
 
 export function useTrackPlaybackState(services: Services) {
   const playback = useSyncExternalStore(
-    services.playback.controller.subscribe,
-    services.playback.controller.getSnapshot,
+    services.playback.controller.subscribeMeta,
+    services.playback.controller.getMetaSnapshot,
   );
   const [pendingKey, setPendingKey] = useState<string | undefined>(undefined);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

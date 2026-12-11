@@ -26,6 +26,9 @@ public final class NexusPlaybackModule: Module {
     AsyncFunction("configureSleep") { (seconds: Double, finishCurrent: Bool) in self.engine.configureSleep(seconds, finishCurrent) }.runOnQueue(.main)
     AsyncFunction("sleepSnapshot") { self.engine.sleepSnapshot() }.runOnQueue(.main)
     AsyncFunction("configureEQ") { (enabled: Bool, gains: [Double], preampDB: Double) in self.engine.configureEQ(enabled, gains, preampDB) }.runOnQueue(.main)
+    AsyncFunction("setSpectrumEnabled") { (enabled: Bool) in self.engine.setSpectrumEnabled(enabled) }.runOnQueue(.main)
+    AsyncFunction("setBackgroundProgressEnabled") { (enabled: Bool) in self.engine.setBackgroundProgressEnabled(enabled) }.runOnQueue(.main)
+    AsyncFunction("setAppForeground") { (foreground: Bool) in self.engine.setAppForeground(foreground) }.runOnQueue(.main)
     OnDestroy { DispatchQueue.main.async { self.engine.dispose() } }
   }
 }

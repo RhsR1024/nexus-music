@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { memo, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Alert, AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Services } from '../app/services.ts';
@@ -10,6 +10,7 @@ import { displayLyricIndex, lyricLineProgress } from '../lyrics/parser.ts';
 import { convertLyricScript } from '../lyrics/chineseScript.ts';
 import { lyricOffset } from '../lyrics/settings.ts';
 import { teletypeVisibleChars } from '../lyrics/teletype.ts';
+import { usePresentationVisible } from './AdaptiveModal.tsx';
 import { ClickableArtistLine } from './ClickableArtistLine.tsx';
 import { Cover } from './Cover.tsx';
 import { useLyricDocument } from './Lyrics.tsx';
@@ -66,6 +67,25 @@ const NEXT_THEME: Record<TeletypeTheme, TeletypeTheme> = {
 
 const MONO_FONT = Platform.OS === 'ios' ? 'Menlo' : 'monospace';
 
+const BlinkingCursor = memo(function BlinkingCursor({ color, active }: { color: string; active: boolean }) {
+  const visible = usePresentationVisible();
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
+  const [cursorOn, setCursorOn] = useState(true);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', s => setForeground(s === 'active'));
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (!active || !visible || !foreground) {
+      setCursorOn(true);
+      return;
+    }
+    const id = setInterval(() => setCursorOn(v => !v), 520);
+    return () => clearInterval(id);
+  }, [active, visible, foreground]);
+  return <Text style={{ color, opacity: cursorOn ? 1 : 0.15 }}>▌</Text>;
+});
+
 export function TeletypePlayer({
   services,
   track,
@@ -88,25 +108,35 @@ export function TeletypePlayer({
   onArtistPress?: (artist: TrackArtistRef) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const state = useSyncExternalStore(services.playback.controller.subscribe, services.playback.controller.getSnapshot);
+  const state = useSyncExternalStore(services.playback.controller.subscribeMeta, services.playback.controller.getMetaSnapshot);
   const preferences = useSyncExternalStore(services.preferences.subscribe, services.preferences.getSnapshot);
   useSyncExternalStore(services.songFavorites.subscribe, services.songFavorites.getSnapshot);
   const status = useStablePlaybackStatus(state, { resolving: '正在择源…', buffering: '缓冲中…' });
 
   const { value: lyricResult } = useLyricDocument(services, lyricTrack);
 
-  const [cursorOn, setCursorOn] = useState(true);
-  useEffect(() => {
-    const id = setInterval(() => setCursorOn(v => !v), 520);
-    return () => clearInterval(id);
-  }, []);
-
   const themeKey = preferences.teletypeTheme;
   const pal = PALETTES[themeKey];
   const doc = lyricResult?.document;
-  const posMs = state.position * 1000;
   const offsetMs = lyricOffset(preferences.lyricOffsetMs, preferences.lyricOffsets, trackKey(lyricTrack.origin));
-  const activeIdx = doc?.synced ? displayLyricIndex(doc.lines, posMs, offsetMs) : -1;
+  const cursorKey = useSyncExternalStore(
+    services.playback.controller.subscribe,
+    () => {
+      if (!doc?.synced) return '-1:0';
+      const posMs = services.playback.controller.getSnapshot().position * 1000;
+      const idx = displayLyricIndex(doc.lines, posMs, offsetMs);
+      if (idx < 0 || idx >= doc.lines.length) return '-1:0';
+      const line = doc.lines[idx]!;
+      const next = doc.lines[idx + 1];
+      const prog = lyricLineProgress(line, posMs - offsetMs, next?.startMs);
+      const len = Array.from(line.text).length;
+      const count = Math.max(1, Math.ceil(len * Math.max(0.05, prog)));
+      return `${idx}:${count}`;
+    },
+  );
+  const sep = cursorKey.indexOf(':');
+  const activeIdx = Number(cursorKey.slice(0, sep));
+  const typedCount = Number(cursorKey.slice(sep + 1));
 
   const historyLines = useMemo(() => {
     if (!doc) return [] as { idx: number; text: string; time: string }[];
@@ -124,11 +154,9 @@ export function TeletypePlayer({
   }, [doc, activeIdx, preferences.lyricChineseMode]);
 
   const activeLine = doc?.synced && activeIdx >= 0 ? doc.lines[activeIdx] : undefined;
-  const nextLine = doc?.synced && activeIdx >= 0 ? doc.lines[activeIdx + 1] : undefined;
   const activeFull = activeLine ? convertLyricScript(activeLine.text, preferences.lyricChineseMode) : '';
-  const progress = activeLine ? lyricLineProgress(activeLine, posMs - offsetMs, nextLine?.startMs) : 0;
   const chars = Array.from(activeFull);
-  const typedText = activeLine ? chars.slice(0, Math.max(1, Math.ceil(chars.length * Math.max(0.05, progress)))).join('') : '';
+  const typedText = activeLine ? chars.slice(0, Math.min(chars.length, Math.max(1, typedCount))).join('') : '';
 
   const isFav = services.songFavorites.isFavorite(favoriteTrack);
   const controller = services.playback.controller;
@@ -199,7 +227,7 @@ export function TeletypePlayer({
             <View style={[styles.activeRow, { borderLeftColor: pal.accent, backgroundColor: pal.bg + '88' }]}>
               <Text style={{ fontFamily: MONO_FONT, fontSize: 18, fontWeight: '700', lineHeight: 27, color: pal.ink }}>
                 {typedText}
-                <Text style={{ color: pal.accent, opacity: cursorOn ? 1 : 0.15 }}>▌</Text>
+                <BlinkingCursor color={pal.accent} active={state.intent === 'playing'} />
               </Text>
               {!!activeLine.translation && (
                 <Text style={{ fontFamily: MONO_FONT, fontSize: 12.5, lineHeight: 19, color: pal.muted, marginTop: 4 }}>
@@ -210,7 +238,7 @@ export function TeletypePlayer({
           ) : (
             <Text style={{ fontFamily: MONO_FONT, fontSize: 14, color: pal.muted, paddingVertical: 16 }}>
               {!lyricResult ? '>> RECEIVING LYRIC FEED...' : '>> NO SYNCED TELEGRAPH LYRICS AVAILABLE'}
-              <Text style={{ color: pal.accent, opacity: cursorOn ? 1 : 0.15 }}>▌</Text>
+              <BlinkingCursor color={pal.accent} active={state.intent === 'playing'} />
             </Text>
           )}
         </ScrollView>

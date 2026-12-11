@@ -66,7 +66,7 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
   @Volatile private var emitCallback: ((String, Map<String, Any>) -> Unit)? = null
   private var exoPlayer: ExoPlayer? = null
 
-  private var generation = 0
+  @Volatile private var generation = 0
   private var entryId = ""
   private var systemItemId = ""
   private var systemFavorite = false
@@ -102,6 +102,15 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
   private var eqEnabled = false
   private var eqGains = List(10) { 0.0 }
   private var eqPreampDB = 0.0
+  private var spectrumEnabled = true
+  private var backgroundProgressEnabled = false
+  private var appForeground = true
+  private var progressRunning = false
+  private var spectrumRunning = false
+  private var listeningRunning = false
+  private var prefetchRunnable: Runnable? = null
+  @Volatile private var activePrefetchCall: okhttp3.Call? = null
+  private val inflightPrefetchKeys = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
   private var listeningSession = UUID.randomUUID().toString()
   private var listenedSeconds = 0.0
@@ -113,43 +122,93 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
     expired = { remotePause() }
   )
 
+  private fun desiredProgressIntervalMs(): Long {
+    val p = exoPlayer
+    val active = p != null && entryId.isNotEmpty() && mediaInstalled && !isFadingOutStop && (p.isPlaying || wantsPlay)
+    if (!active) return 0L
+    if (appForeground) return 250L
+    if (backgroundProgressEnabled) return 500L
+    return 0L
+  }
+
   private val progressTicker = object : Runnable {
     override fun run() {
+      val interval = desiredProgressIntervalMs()
+      if (interval <= 0L) {
+        progressRunning = false
+        return
+      }
       val p = exoPlayer
       if (p != null && entryId.isNotEmpty() && mediaInstalled && !isFadingOutStop && p.isPlaying) {
         report("progress")
       }
-      mainHandler.postDelayed(this, 100L)
+      mainHandler.postDelayed(this, interval)
     }
   }
 
   private val listeningTicker = object : Runnable {
     override fun run() {
       val p = exoPlayer
-      if (p != null && entryId.isNotEmpty() && p.isPlaying) {
+      if (p != null && entryId.isNotEmpty() && mediaInstalled && !isFadingOutStop && p.isPlaying) {
         report("listening")
+        mainHandler.postDelayed(this, 20_000L)
+      } else {
+        listeningRunning = false
       }
-      mainHandler.postDelayed(this, 5000L)
     }
   }
 
   private val spectrumTicker = object : Runnable {
     override fun run() {
       val p = exoPlayer
-      if (p != null && entryId.isNotEmpty() && p.isPlaying) {
+      if (p != null && entryId.isNotEmpty() && mediaInstalled && !isFadingOutStop && p.isPlaying && spectrumEnabled && appForeground) {
         val snap = dsp.snapshot().toMutableMap()
         snap["entryId"] = entryId
         snap["generation"] = generation
         emit("spectrum", snap)
+        mainHandler.postDelayed(this, 100L)
+      } else {
+        spectrumRunning = false
       }
-      mainHandler.postDelayed(this, 100L)
     }
   }
 
-  init {
-    mainHandler.postDelayed(progressTicker, 100L)
-    mainHandler.postDelayed(listeningTicker, 5000L)
-    mainHandler.postDelayed(spectrumTicker, 100L)
+  private fun syncTickers() {
+    val p = exoPlayer
+    val playing = p != null && entryId.isNotEmpty() && mediaInstalled && !isFadingOutStop && p.isPlaying
+
+    val progMs = desiredProgressIntervalMs()
+    if (progMs > 0L) {
+      if (!progressRunning) {
+        progressRunning = true
+        mainHandler.postDelayed(progressTicker, progMs)
+      }
+    } else if (progressRunning) {
+      progressRunning = false
+      mainHandler.removeCallbacks(progressTicker)
+    }
+
+    val wantSpec = playing && spectrumEnabled && appForeground
+    dsp.setSpectrumActive(spectrumEnabled && appForeground)
+    if (wantSpec) {
+      if (!spectrumRunning) {
+        spectrumRunning = true
+        mainHandler.postDelayed(spectrumTicker, 100L)
+      }
+    } else if (spectrumRunning) {
+      spectrumRunning = false
+      mainHandler.removeCallbacks(spectrumTicker)
+    }
+
+    if (playing) {
+      if (!listeningRunning) {
+        listeningRunning = true
+        mainHandler.postDelayed(listeningTicker, 20_000L)
+      }
+    } else if (listeningRunning) {
+      listeningRunning = false
+      mainHandler.removeCallbacks(listeningTicker)
+    }
   }
 
   fun attachEmitter(callback: ((String, Map<String, Any>) -> Unit)?) {
@@ -222,6 +281,7 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
       }
 
       override fun onIsPlayingChanged(isPlaying: Boolean) {
+        syncTickers()
         if (entryId.isNotEmpty() && mediaInstalled && !isFadingOutStop) {
           report("status")
         }
@@ -410,52 +470,80 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
       installSource()
     }
 
-    // Opportunistically cache remote non-HLS tracks into AudioCache in background for offline/repeat hits.
+    // Opportunistically cache remote non-HLS tracks into AudioCache in background after playback settles
+    // (cancelling superseded track prefetches so rapid skipping never stacks parallel downloads).
+    cancelPendingPrefetch()
     if (cachedFile == null && reqCacheKey != null && (scheme == "http" || scheme == "https") && !rawUrl.contains(".m3u8", true)) {
-      prefetchToAudioCache(reqCacheKey, rawUrl, headers)
+      val prefetchGen = newGeneration
+      val runnable = Runnable {
+        prefetchRunnable = null
+        if (generation == prefetchGen && entryId == id && wantsPlay) {
+          prefetchToAudioCache(reqCacheKey, rawUrl, headers, prefetchGen)
+        }
+      }
+      prefetchRunnable = runnable
+      mainHandler.postDelayed(runnable, 3500L)
     }
   }
 
-  private fun prefetchToAudioCache(key: String, url: String, headers: Map<String, String>) {
+  private fun cancelPendingPrefetch() {
+    prefetchRunnable?.let { mainHandler.removeCallbacks(it) }
+    prefetchRunnable = null
+    activePrefetchCall?.cancel()
+    activePrefetchCall = null
+  }
+
+  private fun prefetchToAudioCache(key: String, url: String, headers: Map<String, String>, prefetchGen: Int) {
+    if (!inflightPrefetchKeys.add(key)) return
     bgExecutor.execute {
-      if (audioCache.hit(key) != null) return@execute
-      val (tmp, epoch) = audioCache.beginTempFile()
       try {
-        val reqBuilder = Request.Builder().url(url)
-        headers.forEach { (k, v) -> reqBuilder.header(k, v) }
-        httpClient.newCall(reqBuilder.build()).execute().use { resp ->
-          if (!resp.isSuccessful) {
-            tmp.delete()
-            return@execute
-          }
-          val body = resp.body ?: run { tmp.delete(); return@execute }
-          val mime = resp.header("Content-Type")
-          val len = body.contentLength()
-          val maxLimit = (audioCache.statistics()["limitBytes"] as? Long) ?: (256L * 1024L * 1024L)
-          if (len > maxLimit) {
-            tmp.delete()
-            return@execute
-          }
-          var written = 0L
-          FileOutputStream(tmp).use { out ->
-            val buf = ByteArray(16_384)
-            body.byteStream().use { input ->
-              while (true) {
-                val n = input.read(buf)
-                if (n <= 0) break
-                written += n
-                if (written > maxLimit) {
-                  tmp.delete()
-                  return@execute
+        if (generation != prefetchGen || audioCache.hit(key) != null) return@execute
+        val (tmp, epoch) = audioCache.beginTempFile()
+        try {
+          val reqBuilder = Request.Builder().url(url)
+          headers.forEach { (k, v) -> reqBuilder.header(k, v) }
+          val call = httpClient.newCall(reqBuilder.build())
+          activePrefetchCall = call
+          call.execute().use { resp ->
+            if (!resp.isSuccessful) {
+              tmp.delete()
+              return@execute
+            }
+            val body = resp.body ?: run { tmp.delete(); return@execute }
+            val mime = resp.header("Content-Type")
+            val len = body.contentLength()
+            val maxLimit = (audioCache.statistics()["limitBytes"] as? Long) ?: (256L * 1024L * 1024L)
+            if (len > maxLimit) {
+              tmp.delete()
+              return@execute
+            }
+            var written = 0L
+            FileOutputStream(tmp).use { out ->
+              val buf = ByteArray(16_384)
+              body.byteStream().use { input ->
+                while (true) {
+                  if (generation != prefetchGen) {
+                    tmp.delete()
+                    return@execute
+                  }
+                  val n = input.read(buf)
+                  if (n <= 0) break
+                  written += n
+                  if (written > maxLimit) {
+                    tmp.delete()
+                    return@execute
+                  }
+                  out.write(buf, 0, n)
                 }
-                out.write(buf, 0, n)
               }
             }
+            audioCache.commitTempFile(key, tmp, epoch, mime)
           }
-          audioCache.commitTempFile(key, tmp, epoch, mime)
+        } catch (_: Throwable) {
+          tmp.delete()
         }
-      } catch (_: Throwable) {
-        tmp.delete()
+      } finally {
+        inflightPrefetchKeys.remove(key)
       }
     }
   }
@@ -472,6 +560,7 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
         player.playWhenReady = true
       }
     }
+    syncTickers()
     report("status")
   }
 
@@ -496,6 +585,7 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
             fadeRunnable = null
             player.pause()
             player.volume = targetVolume
+            syncTickers()
             report("paused")
           } else {
             mainHandler.postDelayed(this, 20L)
@@ -508,6 +598,7 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
     }
     player?.pause()
     player?.volume = targetVolume
+    syncTickers()
     report("paused")
   }
 
@@ -528,6 +619,7 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
     if (newGeneration < generation) return
     if (entryId.isNotEmpty()) report("stopped")
     if (!preservingSleep) sleepTimer.trackChanged("")
+    cancelPendingPrefetch()
     generation = newGeneration
     wantsPlay = false
     val player = exoPlayer
@@ -588,6 +680,7 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
     initialSeekPending = false
     reportedReady = false
     mediaInstalled = false
+    syncTickers()
   }
 
   fun seek(seconds: Double, id: String, newGeneration: Int) {
@@ -639,6 +732,28 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
     eqPreampDB = preampDB.coerceIn(-12.0, 12.0)
     eqGains = gains.map { it.coerceIn(-12.0, 12.0) }
     dsp.configure(eqEnabled, eqGains, eqPreampDB)
+  }
+
+  fun setSpectrumEnabled(enabled: Boolean) {
+    if (spectrumEnabled == enabled) return
+    spectrumEnabled = enabled
+    syncTickers()
+  }
+
+  fun setBackgroundProgressEnabled(enabled: Boolean) {
+    if (backgroundProgressEnabled == enabled) return
+    backgroundProgressEnabled = enabled
+    syncTickers()
+  }
+
+  fun setAppForeground(foreground: Boolean) {
+    if (appForeground == foreground) return
+    val returning = foreground && !appForeground
+    appForeground = foreground
+    syncTickers()
+    if (returning && entryId.isNotEmpty() && mediaInstalled && !isFadingOutStop) {
+      report("progress")
+    }
   }
 
   fun setSystemFavorite(favorite: Boolean, itemId: String) {
@@ -748,6 +863,7 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
       player.volume = targetVolume
       player.play()
     }
+    syncTickers()
     report("progress")
   }
 

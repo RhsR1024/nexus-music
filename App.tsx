@@ -43,7 +43,7 @@ function MusicApp({initialize,initialSettingsPage}:ApplicationProps){
   const expanded=width>=768&&height>=500&&width/Math.max(1,fontScale)>=620;
   const railWidth=expanded?196:0;
   const preferences=useSyncExternalStore(services?.preferences.subscribe??emptySubscribe,services?.preferences.getSnapshot??defaultPrefs);
-  const hasCurrentTrack=useSyncExternalStore(services?.playback.controller.subscribe??emptyQueueSub,()=>services?!!services.playback.controller.getSnapshot().queue.currentId:emptyHasTrack());
+  const hasCurrentTrack=useSyncExternalStore(services?.playback.controller.subscribeMeta??emptyQueueSub,()=>services?!!services.playback.controller.getMetaSnapshot().queue.currentId:emptyHasTrack());
   const effectiveTab:Tab=tab==='local'&&!preferences.showLocalTab?'library':tab;
   const barTabs=([
     ['discover','grid-outline','grid','发现'],
@@ -97,7 +97,7 @@ function MusicApp({initialize,initialSettingsPage}:ApplicationProps){
         const showDiscover=effectiveTab==='discover'&&!!services&&!startupError;
         return <View style={{flex:1}}>
           {services&&!startupError&&<View style={{flex:1,display:showDiscover?'flex':'none'}} accessibilityElementsHidden={!showDiscover} importantForAccessibility={showDiscover?'auto':'no-hide-descendants'} pointerEvents={showDiscover?'auto':'none'}>
-            <Discovery services={services} embedded openAccounts={openAccounts} openSources={openSources} bottomInset={overlayInset} catalogShortcuts={<SavedCatalogs services={services} compact/>}/>
+            <Discovery services={services} embedded active={showDiscover} openAccounts={openAccounts} openSources={openSources} bottomInset={overlayInset} catalogShortcuts={<SavedCatalogs services={services} compact/>}/>
           </View>}
           {!showDiscover&&(effectiveTab==='settings'&&services&&!startupError?<SettingsScreen key={settingsEntry} services={services} initialPage={settingsEntry} homeRequest={settingsRevision} bottomInset={overlayInset} onExit={()=>setTab(settingsEntry==='sources'?'library':'discover')}/>
           :effectiveTab==='local'&&services&&!startupError?<LocalAudioLibrary services={services} embedded bottomInset={overlayInset}/>

@@ -72,7 +72,9 @@ export class PlaybackController {
   private pending: AbortController | undefined;
   private disposed = false;
   private listeners = new Set<() => void>();
+  private metaListeners = new Set<() => void>();
   private state: PlaybackState;
+  private metaState: PlaybackState;
   private resolver: MediaResolver;
   private backend: PlaybackBackend;
   private playable = false;
@@ -87,6 +89,7 @@ export class PlaybackController {
     this.backend = backend;
     this.now = now;
     this.state = { queue, intent: 'paused', phase: 'idle', error: null, token: null, position: 0, duration: 0, buffering: false, media: null, diagnostics: [], queueLocked: false };
+    this.metaState = this.state;
   }
 
   setResolveFailureHandler(handler: ResolveFailureHandler | undefined): void { this.resolveFailureHandler = handler; }
@@ -97,10 +100,22 @@ export class PlaybackController {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
+  /** Snapshot & subscription for structural playback state (excludes steady progress ticks). */
+  getMetaSnapshot = (): PlaybackState => this.metaState;
+  subscribeMeta = (listener: () => void): (() => void) => {
+    this.metaListeners.add(listener);
+    return () => this.metaListeners.delete(listener);
+  };
 
-  private update(patch: Partial<PlaybackState>): void {
+  private update(patch: Partial<PlaybackState>, notifyMeta = true): void {
     this.state = { ...this.state, ...patch };
+    if (notifyMeta) {
+      this.metaState = this.state;
+    }
     for (const listener of this.listeners) listener();
+    if (notifyMeta) {
+      for (const listener of this.metaListeners) listener();
+    }
   }
 
   private traceRun(token: PlaybackToken): PlaybackTraceRun | undefined {
@@ -306,8 +321,14 @@ export class PlaybackController {
   }
   onProgress(token: PlaybackToken, position: number, duration: number, buffering: boolean) {
     if (!this.matches(token)) return;
-    this.update({ position: Number.isFinite(position) ? Math.max(0, position) : 0,
-      duration: Number.isFinite(duration) ? Math.max(0, duration) : 0, buffering });
+    const nextPosition = Number.isFinite(position) ? Math.max(0, position) : 0;
+    const nextDuration = Number.isFinite(duration) ? Math.max(0, duration) : 0;
+    const prev = this.state;
+    if (nextPosition === prev.position && nextDuration === prev.duration && buffering === prev.buffering) return;
+    const prevMeta = this.metaState;
+    const crossedStartThreshold = (prevMeta.position <= 0.15) !== (nextPosition <= 0.15);
+    const metaChanged = buffering !== prevMeta.buffering || Math.abs(nextDuration - prevMeta.duration) > 0.05 || crossedStartThreshold;
+    this.update({ position: nextPosition, duration: nextDuration, buffering }, metaChanged);
   }
   seek(seconds: number) {
     if (!this.playable || !this.state.token || !Number.isFinite(seconds)) return;
@@ -340,5 +361,6 @@ export class PlaybackController {
     this.playable = false;
     this.disposed = true;
     this.listeners.clear();
+    this.metaListeners.clear();
   }
 }

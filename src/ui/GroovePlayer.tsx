@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Alert, Animated, AppState, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,7 +10,7 @@ import type { TrackArtistRef } from '../domain/artistNames.ts';
 import { displayLyricIndex } from '../lyrics/parser.ts';
 import { convertLyricScript } from '../lyrics/chineseScript.ts';
 import { lyricOffset } from '../lyrics/settings.ts';
-import { SheetModal } from './AdaptiveModal.tsx';
+import { SheetModal, usePresentationVisible } from './AdaptiveModal.tsx';
 import { ClickableArtistLine } from './ClickableArtistLine.tsx';
 import { Cover } from './Cover.tsx';
 import { Lyrics, useLyricDocument } from './Lyrics.tsx';
@@ -38,6 +38,40 @@ const NEXT_SPEED: Record<GrooveSpinSpeed, GrooveSpinSpeed> = {
   fast: 'slow',
 };
 
+const GrooveActiveHalo = memo(function GrooveActiveHalo({ services, discSize }: { services: Services; discSize: number }) {
+  const spectrum = useSyncExternalStore(services.playback.spectrum.subscribe, services.playback.spectrum.getSnapshot);
+  const sum = spectrum.bands.length ? spectrum.bands.slice(0, 8).reduce((a, b) => a + b, 0) : 0;
+  const energy = Math.min(1, sum / 5.5);
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        width: discSize + 24 + energy * 16,
+        height: discSize + 24 + energy * 16,
+        borderRadius: (discSize + 40) / 2,
+        backgroundColor: `rgba(232, 168, 108, ${0.09 + energy * 0.16})`,
+      }}
+    />
+  );
+});
+
+const GrooveEnergyHalo = memo(function GrooveEnergyHalo({ services, discSize, active }: { services: Services; discSize: number; active: boolean }) {
+  if (active) return <GrooveActiveHalo services={services} discSize={discSize} />;
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        width: discSize + 24,
+        height: discSize + 24,
+        borderRadius: (discSize + 40) / 2,
+        backgroundColor: 'rgba(232, 168, 108, 0.09)',
+      }}
+    />
+  );
+});
+
 export function GroovePlayer({
   services,
   track,
@@ -63,8 +97,8 @@ export function GroovePlayer({
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const state = useSyncExternalStore(services.playback.controller.subscribe, services.playback.controller.getSnapshot);
-  const spectrum = useSyncExternalStore(services.playback.spectrum.subscribe, services.playback.spectrum.getSnapshot);
+  const presented = usePresentationVisible();
+  const state = useSyncExternalStore(services.playback.controller.subscribeMeta, services.playback.controller.getMetaSnapshot);
   const preferences = useSyncExternalStore(services.preferences.subscribe, services.preferences.getSnapshot);
   useSyncExternalStore(services.songFavorites.subscribe, services.songFavorites.getSnapshot);
   const status = useStablePlaybackStatus(state, { resolving: '正在选择音源…', buffering: '缓冲中…' });
@@ -105,14 +139,17 @@ export function GroovePlayer({
       anim.start(({ finished }) => { if (finished && active) turn(phase); });
     };
     rotation.stopAnimation(v => {
-      if (active && playing && !reduceMotion && foreground) turn(v);
+      if (active && playing && presented && !reduceMotion && foreground) turn(v);
     });
     return () => { active = false; anim?.stop(); rotation.stopAnimation(); };
-  }, [playing, spinSpeed, reduceMotion, foreground, rotation]);
+  }, [playing, presented, spinSpeed, reduceMotion, foreground, rotation]);
 
   const doc = lyricResult?.document;
   const offsetMs = lyricOffset(preferences.lyricOffsetMs, preferences.lyricOffsets, trackKey(lyricTrack.origin));
-  const activeIdx = doc?.synced ? displayLyricIndex(doc.lines, state.position * 1000, offsetMs) : -1;
+  const activeIdx = useSyncExternalStore(
+    services.playback.controller.subscribe,
+    () => (doc?.synced ? displayLyricIndex(doc.lines, services.playback.controller.getSnapshot().position * 1000, offsetMs) : -1),
+  );
   const lineText = (idx: number) => {
     if (!doc) return '';
     if (!doc.synced) return doc.plain[idx]?.trim() ?? '';
@@ -122,12 +159,6 @@ export function GroovePlayer({
   const prevLine = activeIdx > 0 ? lineText(activeIdx - 1) : '';
   const currLine = doc?.synced ? (activeIdx >= 0 ? lineText(activeIdx) : lineText(0)) : lineText(0);
   const nextLine = doc?.synced && activeIdx >= 0 ? lineText(activeIdx + 1) : '';
-
-  const energy = useMemo(() => {
-    if (!playing || !spectrum.bands.length) return 0;
-    const sum = spectrum.bands.slice(0, 8).reduce((a, b) => a + b, 0);
-    return Math.min(1, sum / 5.5);
-  }, [playing, spectrum.bands]);
 
   const discSize = Math.max(216, Math.min(width - 64, height * 0.37, 326));
   const labelSize = Math.round(discSize * 0.42);
@@ -164,16 +195,7 @@ export function GroovePlayer({
       <View style={styles.stage}>
         <View style={{ width: discSize + 36, height: discSize + 36, alignItems: 'center', justifyContent: 'center' }}>
           {/* Reactive ambient energy halo */}
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              width: discSize + 24 + energy * 16,
-              height: discSize + 24 + energy * 16,
-              borderRadius: (discSize + 40) / 2,
-              backgroundColor: `rgba(232, 168, 108, ${0.09 + energy * 0.16})`,
-            }}
-          />
+          <GrooveEnergyHalo services={services} discSize={discSize} active={playing && presented && foreground} />
 
           {/* Spinning Disc with concentric spiral grooves */}
           <Animated.View
@@ -327,12 +349,14 @@ export function GroovePlayer({
       </View>
 
       <SheetModal visible={lyricsOpen} animationType="slide" allowSwipeDismissal onRequestClose={() => setLyricsOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: '#12101A', padding: 20, paddingTop: 18 }}>
-          <Pressable accessibilityRole="button" onPress={() => setLyricsOpen(false)} style={{ alignSelf: 'flex-end', padding: 8 }}>
-            <Ionicons name="close" size={24} color="#FFFFFF" />
-          </Pressable>
-          <Lyrics services={services} track={lyricTrack} font={font} presentation="immersive" />
-        </View>
+        {lyricsOpen && (
+          <View style={{ flex: 1, backgroundColor: '#12101A', padding: 20, paddingTop: 18 }}>
+            <Pressable accessibilityRole="button" onPress={() => setLyricsOpen(false)} style={{ alignSelf: 'flex-end', padding: 8 }}>
+              <Ionicons name="close" size={24} color="#FFFFFF" />
+            </Pressable>
+            <Lyrics services={services} track={lyricTrack} font={font} presentation="immersive" />
+          </View>
+        )}
       </SheetModal>
     </View>
   );

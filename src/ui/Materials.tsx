@@ -24,7 +24,7 @@ export function AmbientBackground({services,visible=true,gradient}:{services?:Se
       setMoving(previous=>previous===next?previous:next);
     };
     update();
-    return services.playback.controller.subscribe(update);
+    return services.playback.controller.subscribeMeta(update);
   },[services,shown,theme.appearance.globalBackgroundMotion]);
   const flowColors=theme.appearance.globalBackgroundMotion?cover.flowPalette:undefined;
   const fallback=flowColors?flowThemeGradient(flowColors,theme.mode):theme.palette.background;

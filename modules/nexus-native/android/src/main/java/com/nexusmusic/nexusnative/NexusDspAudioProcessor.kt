@@ -49,6 +49,14 @@ internal class NexusDspAudioProcessor(private val dsp: NexusAudioDSP) : BaseAudi
     val size = limit - position
     if (size <= 0 || channels <= 0) return
 
+    // Zero-conversion fast passthrough when neither EQ nor foreground FFT spectrum is active.
+    if (!dsp.isProcessingNeeded() && inputEncoding == C.ENCODING_PCM_16BIT) {
+      val outBuffer = replaceOutputBuffer(size)
+      outBuffer.put(inputBuffer)
+      outBuffer.flip()
+      return
+    }
+
     val bytesPerSample = when (inputEncoding) {
       C.ENCODING_PCM_16BIT -> 2
       C.ENCODING_PCM_24BIT -> 3

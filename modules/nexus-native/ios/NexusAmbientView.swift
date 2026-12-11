@@ -65,7 +65,7 @@ private final class AmbientCanvas: UIView {
       attached: window != nil,
       appActive: UIApplication.shared.applicationState == .active,
       reduceMotion: UIAccessibility.isReduceMotionEnabled,
-      lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled)
+      lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState == .critical)
   }
   override init(frame: CGRect) {
     super.init(frame: frame)
@@ -75,7 +75,7 @@ private final class AmbientCanvas: UIView {
     let center = NotificationCenter.default
     for name in [UIApplication.didBecomeActiveNotification, UIApplication.willResignActiveNotification,
       UIApplication.didEnterBackgroundNotification, UIAccessibility.reduceMotionStatusDidChangeNotification,
-      Notification.Name.NSProcessInfoPowerStateDidChange] {
+      Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification] {
       center.addObserver(self, selector: #selector(environmentChanged), name: name, object: nil)
     }
   }
@@ -112,7 +112,13 @@ private final class AmbientCanvas: UIView {
     timeline.setMoving(true, at: now)
     guard displayLink == nil else { return }
     let link = CADisplayLink(target: AmbientFrameTarget(self), selector: #selector(AmbientFrameTarget.tick(_:)))
-    link.preferredFramesPerSecond = 30
+    // Soft ambient fields drift on a 10–30s cycle; 20fps keeps motion visually identical while cutting GPU & glass re-blur load.
+    if #available(iOS 15.0, *) {
+      let targetFps: Float = ProcessInfo.processInfo.thermalState == .serious ? 12 : 20
+      link.preferredFrameRateRange = CAFrameRateRange(minimum: min(12, targetFps), maximum: targetFps, preferred: targetFps)
+    } else {
+      link.preferredFramesPerSecond = 20
+    }
     displayLink = link; link.add(to: .main, forMode: .common)
   }
   private func stop(at time: CFTimeInterval = CACurrentMediaTime()) {

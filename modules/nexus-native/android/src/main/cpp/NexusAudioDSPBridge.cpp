@@ -88,4 +88,17 @@ Java_com_nexusmusic_nexusnative_NexusAudioDSP_nativeSupported(JNIEnv*, jobject, 
   return (dsp && dsp->supported.load()) ? JNI_TRUE : JNI_FALSE;
 }
 
+JNIEXPORT void JNICALL
+Java_com_nexusmusic_nexusnative_NexusAudioDSP_nativeSetSpectrumActive(JNIEnv*, jobject, jlong handle, jboolean enabled) {
+  if (auto* dsp = fromHandle(handle)) {
+    dsp->setSpectrumActive(enabled == JNI_TRUE);
+  }
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_nexusmusic_nexusnative_NexusAudioDSP_nativeIsProcessingNeeded(JNIEnv*, jobject, jlong handle) {
+  auto* dsp = fromHandle(handle);
+  return (dsp && dsp->isProcessingNeeded()) ? JNI_TRUE : JNI_FALSE;
+}
+
 }

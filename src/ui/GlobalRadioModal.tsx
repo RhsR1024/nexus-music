@@ -45,7 +45,7 @@ export function GlobalRadioModal({
 }) {
   const insets = useSafeAreaInsets();
   const radioState = useSyncExternalStore(services.radioStore.subscribe, services.radioStore.getSnapshot);
-  const playback = useSyncExternalStore(services.playback.controller.subscribe, services.playback.controller.getSnapshot);
+  const playback = useSyncExternalStore(services.playback.controller.subscribeMeta, services.playback.controller.getMetaSnapshot);
 
   const [tab, setTab] = useState<DrawerTab>('discover');
   const [listOnly, setListOnly] = useState(false);

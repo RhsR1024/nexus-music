@@ -20,7 +20,7 @@ export function CastDeviceSheet({ services, onBack }: { services: Services; onBa
   const theme = useTheme();
   const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
   const dlna = useSyncExternalStore(services.dlna.subscribe, services.dlna.getSnapshot);
-  const playback = useSyncExternalStore(services.playback.controller.subscribe, services.playback.controller.getSnapshot);
+  const playback = useSyncExternalStore(services.playback.controller.subscribeMeta, services.playback.controller.getMetaSnapshot);
   const preferences = useSyncExternalStore(services.preferences.subscribe, services.preferences.getSnapshot);
   const current = currentEntry(playback.queue)?.track;
 

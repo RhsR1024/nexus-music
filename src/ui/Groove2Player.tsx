@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, View, type ViewProps } from 'react-native';
+import { memo, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Alert, AppState, Pressable, ScrollView, StyleSheet, Switch, View, type ViewProps } from 'react-native';
 import { requireNativeView } from 'expo';
 import { File } from 'expo-file-system';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,10 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Services } from '../app/services.ts';
 import { trackKey, type Track } from '../domain/track.ts';
 import type { TrackArtistRef } from '../domain/artistNames.ts';
-import { displayLyricIndex, lyricLineProgress } from '../lyrics/parser.ts';
+import { displayLyricIndex, lyricLineProgress, type LyricDocument } from '../lyrics/parser.ts';
 import { lyricOffset } from '../lyrics/settings.ts';
 import { convertLyricScript } from '../lyrics/chineseScript.ts';
-import { Modal } from './AdaptiveModal.tsx';
+import { Modal, usePresentationVisible } from './AdaptiveModal.tsx';
 import { ClickableArtistLine } from './ClickableArtistLine.tsx';
 import { useLyricDocument } from './Lyrics.tsx';
 import { PlaybackProgress } from './PlaybackProgress.tsx';
@@ -77,10 +77,15 @@ const GROOVE2_HTML = `<!doctype html>
     activeIndex:0,lineProgress:0.5,lines:[],chorusSet:{},coverData:'',
     params:{material:'wood',spinMode:'lyric',loupe:true,loupeZoom:2.5,diffraction:0.55,fanWidth:0.45,chorusVinyl:true,needleBounce:true,dust:true,fingerprint:true}
   };
-  var coverImg=null,coverSrc='',pausedLoop=false,rafId=0;
+  var coverImg=null,coverSrc='',pausedLoop=false,rafId=0,lastDraw=0,FRAME_MS=32;
+  var bgCanvas=document.createElement('canvas'),bgCtx=bgCanvas.getContext('2d'),bgKey='';
   var angle=0,targetAngle=0,lastNow=performance.now();
   var dustMotes=[];
   for(var i=0;i<26;i++)dustMotes.push({a:Math.random()*6.28,r:0.36+Math.random()*0.60,s:0.6+Math.random()*1.4,p:Math.random()*6.28});
+
+  function scheduleFrame(){
+    if(!pausedLoop&&!rafId){lastNow=performance.now();lastDraw=0;rafId=requestAnimationFrame(frame);}
+  }
 
   // Pre-build spiral character layout whenever lines change
   var spiralChars=[],lineCharBounds=[],lastLinesKey='';
@@ -126,26 +131,33 @@ const GROOVE2_HTML = `<!doctype html>
     W=window.innerWidth||360;H=window.innerHeight||460;
     canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
     ctx.setTransform(dpr,0,0,dpr,0,0);
+    bgKey='';
+    scheduleFrame();
   }
 
   function drawBackdrop(g){
     var mat=state.params.material;
     if(mat==='transparent'){g.clearRect(0,0,W,H);return;}
-    var bg=g.createLinearGradient(0,0,0,H);
-    if(mat==='metal'){
-      bg.addColorStop(0,'#1D1F24');bg.addColorStop(0.5,'#14161A');bg.addColorStop(1,'#0D0E11');
-    }else{
-      bg.addColorStop(0,'#1C1510');bg.addColorStop(0.5,'#130E0B');bg.addColorStop(1,'#0C0806');
+    var nextBgKey=W+':'+H+':'+mat;
+    if(bgKey!==nextBgKey){
+      bgKey=nextBgKey;
+      bgCanvas.width=Math.max(1,Math.round(W*dpr));
+      bgCanvas.height=Math.max(1,Math.round(H*dpr));
+      bgCtx.setTransform(dpr,0,0,dpr,0,0);
+      var bg=bgCtx.createLinearGradient(0,0,0,H);
+      if(mat==='metal'){
+        bg.addColorStop(0,'#1D1F24');bg.addColorStop(0.5,'#14161A');bg.addColorStop(1,'#0D0E11');
+      }else{
+        bg.addColorStop(0,'#1C1510');bg.addColorStop(0.5,'#130E0B');bg.addColorStop(1,'#0C0806');
+      }
+      bgCtx.fillStyle=bg;bgCtx.fillRect(0,0,W,H);
+      for(var y=0;y<H;y+=3){
+        var v=(Math.sin(y*0.37)*0.5+0.5)*0.045;
+        bgCtx.fillStyle=mat==='metal'?'rgba(255,255,255,'+v.toFixed(3)+')':'rgba(170,118,74,'+(v*0.95).toFixed(3)+')';
+        bgCtx.fillRect(0,y,W,1.2);
+      }
     }
-    g.fillStyle=bg;g.fillRect(0,0,W,H);
-    // Subtle brushed grain lines (wood or anodized metal)
-    g.save();
-    for(var y=0;y<H;y+=3){
-      var v=(Math.sin(y*0.37)*0.5+0.5)*0.045;
-      g.fillStyle=mat==='metal'?'rgba(255,255,255,'+v.toFixed(3)+')':'rgba(170,118,74,'+(v*0.95).toFixed(3)+')';
-      g.fillRect(0,y,W,1.2);
-    }
-    g.restore();
+    g.drawImage(bgCanvas,0,0,W,H);
   }
 
   function drawDisc(g,cx,cy,R,rot,isLoupe){
@@ -333,8 +345,10 @@ const GROOVE2_HTML = `<!doctype html>
 
   function frame(now){
     if(pausedLoop){rafId=0;return;}
-    var dt=Math.min(0.05,(now-lastNow)/1000);
+    if(lastDraw&&now-lastDraw<FRAME_MS){rafId=requestAnimationFrame(frame);return;}
+    var dt=Math.min(0.08,(now-lastNow)/1000);
     lastNow=now;
+    lastDraw=now;
     buildSpiralLayout();
 
     var p=state.params;
@@ -345,12 +359,13 @@ const GROOVE2_HTML = `<!doctype html>
       ?Math.min(spiralChars.length-1,Math.max(activeBound.start,Math.floor(activeBound.start+(activeBound.end-activeBound.start)*lp)))
       :0;
     var activeChar=spiralChars[activeCharIdx]||{theta:0,r:0.68};
+    var angleDiff=0;
     if(p.spinMode==='lyric'){
       targetAngle=-activeChar.theta;
-      var diff=targetAngle-angle;
-      while(diff>Math.PI)diff-=Math.PI*2;
-      while(diff<-Math.PI)diff+=Math.PI*2;
-      angle+=diff*Math.min(1,dt*5.5);
+      angleDiff=targetAngle-angle;
+      while(angleDiff>Math.PI)angleDiff-=Math.PI*2;
+      while(angleDiff<-Math.PI)angleDiff+=Math.PI*2;
+      angle+=angleDiff*Math.min(1,dt*5.5);
     }else if(state.playing){
       angle=(angle+dt*0.58)%(Math.PI*2);
     }
@@ -400,7 +415,7 @@ const GROOVE2_HTML = `<!doctype html>
     }
 
     drawTonearm(ctx,cx,cy,R,stylusX,stylusY);
-    rafId=requestAnimationFrame(frame);
+    if(state.playing||Math.abs(angleDiff)>0.002){rafId=requestAnimationFrame(frame);}else{rafId=0;}
   }
 
   window.nexusCanvas={
@@ -411,30 +426,130 @@ const GROOVE2_HTML = `<!doctype html>
       if(Array.isArray(next.lines)){state.lines=next.lines;lastLinesKey='';}
       if(typeof next.coverData==='string'&&next.coverData!==coverSrc){
         coverSrc=next.coverData;
-        if(coverSrc){var img=new Image();img.src=coverSrc;coverImg=img;}else{coverImg=null;}
+        if(coverSrc){var img=new Image();img.onload=scheduleFrame;img.src=coverSrc;coverImg=img;}else{coverImg=null;}
       }
+      scheduleFrame();
     },
     setState:function(next){
       if(!next||typeof next!=='object')return;
       state=Object.assign(state,next);
       if(next.coverData&&next.coverData!==coverSrc){
         coverSrc=next.coverData;
-        var img=new Image();img.src=coverSrc;coverImg=img;
+        var img=new Image();img.onload=scheduleFrame;img.src=coverSrc;coverImg=img;
       }
+      scheduleFrame();
     },
     setPaused:function(flag){
       pausedLoop=!!flag;
       if(pausedLoop&&rafId){cancelAnimationFrame(rafId);rafId=0;}
-      else if(!pausedLoop&&!rafId){lastNow=performance.now();rafId=requestAnimationFrame(frame);}
+      else if(!pausedLoop){scheduleFrame();}
     }
   };
   window.addEventListener('resize',resize);
   resize();
-  rafId=requestAnimationFrame(frame);
 })();
 </script>
 </body>
 </html>`;
+
+const emptySub = () => () => {};
+const emptySpectrum = { bands: [] as readonly number[], supported: false, headroomDB: 0 };
+
+const Groove2CanvasStage = memo(function Groove2CanvasStage({
+  services,
+  doc,
+  offset,
+  playing,
+  assetsJson,
+  canvasLineCount,
+  params,
+}: {
+  services: Services;
+  doc: LyricDocument | null;
+  offset: number;
+  playing: boolean;
+  assetsJson: string;
+  canvasLineCount: number;
+  params: Groove2Params;
+}) {
+  const presented = usePresentationVisible();
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', s => setForeground(s === 'active'));
+    return () => sub.remove();
+  }, []);
+  const needSpectrum = playing && presented && foreground && (params.needleBounce || params.dust);
+  const spectrum = useSyncExternalStore(
+    needSpectrum ? services.playback.spectrum.subscribe : emptySub,
+    needSpectrum ? services.playback.spectrum.getSnapshot : () => emptySpectrum,
+  );
+  const cursorKey = useSyncExternalStore(
+    services.playback.controller.subscribe,
+    () => {
+      if (!doc?.synced || !doc.lines.length) return '0:0.5';
+      const posMs = services.playback.controller.getSnapshot().position * 1000;
+      const idx = Math.max(0, displayLyricIndex(doc.lines, posMs, offset));
+      const cur = doc.lines[idx];
+      const prog = cur ? lyricLineProgress(cur, posMs - offset, doc.lines[idx + 1]?.startMs) : 0.5;
+      return `${idx}:${Math.round(prog * 25) / 25}`;
+    },
+  );
+  const sep = cursorKey.indexOf(':');
+  const activeIdx = Number(cursorKey.slice(0, sep));
+  const lineProgress = Number(cursorKey.slice(sep + 1));
+  const energy = spectrum.bands.length
+    ? spectrum.bands.slice(0, 8).reduce((a, b) => a + b, 0) / 8
+    : playing ? 0.35 : 0;
+  const clampedActive = canvasLineCount ? Math.min(activeIdx, canvasLineCount - 1) : 0;
+  const stateJson = useMemo(() => JSON.stringify({
+    playing,
+    energy: Math.round(energy * 20) / 20,
+    activeIndex: clampedActive,
+    lineProgress,
+    params,
+  }), [playing, Math.round(energy * 10), clampedActive, lineProgress, params]);
+  return (
+    <View style={{ flex: 1, minHeight: 260 }}>
+      <NativeLocalCanvas html={GROOVE2_HTML} assetsJson={assetsJson} stateJson={stateJson} style={StyleSheet.absoluteFill} />
+    </View>
+  );
+});
+
+const Groove2LyricsList = memo(function Groove2LyricsList({
+  services,
+  doc,
+  offset,
+  chineseMode,
+  onClose,
+}: {
+  services: Services;
+  doc: LyricDocument | null;
+  offset: number;
+  chineseMode: Parameters<typeof convertLyricScript>[1];
+  onClose: () => void;
+}) {
+  const activeIdx = useSyncExternalStore(
+    services.playback.controller.subscribe,
+    () => (doc?.synced && doc.lines.length ? Math.max(0, displayLyricIndex(doc.lines, services.playback.controller.getSnapshot().position * 1000, offset)) : 0),
+  );
+  return (
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: 24 }}>
+      {doc?.synced ? doc.lines.map((line, i) => {
+        const isAct = i === activeIdx;
+        return (
+          <Pressable key={`${line.startMs}-${i}`} accessibilityRole="button" onPress={() => { services.playback.controller.seek(Math.max(0, (line.startMs + offset) / 1000)); onClose(); }} style={{ paddingVertical: 6 }}>
+            <Text style={{ color: isAct ? '#1F1B18' : '#7D7670', fontSize: isAct ? 18 : 15, fontWeight: isAct ? '800' : '500' }}>
+              {convertLyricScript(line.text, chineseMode)}
+            </Text>
+            {!!line.translation && <Text style={{ color: '#978F88', fontSize: 12.5, marginTop: 2 }}>{line.translation}</Text>}
+          </Pressable>
+        );
+      }) : (
+        <Text style={{ color: '#7D7670', fontSize: 14, paddingTop: 20 }}>暂无逐行时间轴歌词</Text>
+      )}
+    </ScrollView>
+  );
+});
 
 export function Groove2Player({
   services,
@@ -454,8 +569,7 @@ export function Groove2Player({
   onArtistPress?: (artist: TrackArtistRef) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const state = useSyncExternalStore(services.playback.controller.subscribe, services.playback.controller.getSnapshot);
-  const spectrum = useSyncExternalStore(services.playback.spectrum.subscribe, services.playback.spectrum.getSnapshot);
+  const state = useSyncExternalStore(services.playback.controller.subscribeMeta, services.playback.controller.getMetaSnapshot);
   const preferences = useSyncExternalStore(services.preferences.subscribe, services.preferences.getSnapshot);
   useSyncExternalStore(services.songFavorites.subscribe, services.songFavorites.getSnapshot);
 
@@ -483,18 +597,6 @@ export function Groove2Player({
 
   const offset = lyricOffset(preferences.lyricOffsetMs, preferences.lyricOffsets, key);
   const playing = state.intent === 'playing' && !state.buffering;
-  const posMs = state.position * 1000;
-  const activeIdx = useMemo(() => {
-    if (!doc?.synced || !doc.lines.length) return 0;
-    return Math.max(0, displayLyricIndex(doc.lines, posMs, offset));
-  }, [doc, posMs, offset]);
-
-  const lineProgress = useMemo(() => {
-    if (!doc?.synced || !doc.lines.length) return 0.5;
-    const cur = doc.lines[activeIdx];
-    if (!cur) return 0.5;
-    return lyricLineProgress(cur, posMs - offset, doc.lines[activeIdx + 1]?.startMs);
-  }, [doc, activeIdx, posMs, offset]);
 
   const canvasLines = useMemo(() => {
     const rawLines = doc?.synced
@@ -511,10 +613,6 @@ export function Groove2Player({
     }));
   }, [doc, preferences.lyricChineseMode]);
 
-  const energy = spectrum.bands.length
-    ? spectrum.bands.slice(0, 8).reduce((a, b) => a + b, 0) / 8
-    : playing ? 0.35 : 0;
-
   // Heavy static payloads (cover base64 + all engraved lyrics) only transfer once per song/lyric change.
   const assetsJson = useMemo(() => JSON.stringify({
     title: track.title,
@@ -522,16 +620,6 @@ export function Groove2Player({
     lines: canvasLines,
     coverData,
   }), [track.title, track.artist, canvasLines, coverData]);
-
-  // Lightweight playback tick state (<200 bytes) keeps WebKit main thread responsive and dead-on synced.
-  const clampedActive = canvasLines.length ? Math.min(activeIdx, canvasLines.length - 1) : 0;
-  const stateJson = useMemo(() => JSON.stringify({
-    playing,
-    energy: Math.round(energy * 20) / 20,
-    activeIndex: clampedActive,
-    lineProgress: Math.round(lineProgress * 25) / 25,
-    params,
-  }), [playing, Math.round(energy * 10), clampedActive, Math.round(lineProgress * 20), params]);
 
   const isFav = services.songFavorites.isFavorite(favoriteTrack);
   const togglePlay = () => {
@@ -582,9 +670,7 @@ export function Groove2Player({
       </View>
 
       {/* High-DPI Interactive Spiral Vinyl Canvas */}
-      <View style={{ flex: 1, minHeight: 260 }}>
-        <NativeLocalCanvas html={GROOVE2_HTML} assetsJson={assetsJson} stateJson={stateJson} style={StyleSheet.absoluteFill} />
-      </View>
+      <Groove2CanvasStage services={services} doc={doc} offset={offset} playing={playing} assetsJson={assetsJson} canvasLineCount={canvasLines.length} params={params} />
 
       {/* Bottom 3 quick pills matching Sollin Groove 2 */}
       <View style={{ paddingHorizontal: 20, gap: 12 }}>
@@ -630,7 +716,7 @@ export function Groove2Player({
 
       {/* 刻槽参数 Sheet */}
       <Modal visible={paramsOpen} animationType="slide" transparent onRequestClose={() => setParamsOpen(false)}>
-        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.52)' }}>
+        {paramsOpen && <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.52)' }}>
           <View style={{ maxHeight: '78%', backgroundColor: '#1B1918', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 16, paddingBottom: Math.max(insets.bottom + 20, 28) }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14 }}>
               <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '700' }}>刻槽参数</Text>
@@ -679,12 +765,12 @@ export function Groove2Player({
               ))}
             </ScrollView>
           </View>
-        </View>
+        </View>}
       </Modal>
 
       {/* Light Lyrics Sheet (tap line to seek) */}
       <Modal visible={lyricsOpen} animationType="slide" transparent onRequestClose={() => setLyricsOpen(false)}>
-        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.48)' }}>
+        {lyricsOpen && <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.48)' }}>
           <View style={{ height: '72%', backgroundColor: '#F7F4F0', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 16, paddingBottom: Math.max(insets.bottom + 16, 24) }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12 }}>
               <View>
@@ -695,23 +781,9 @@ export function Groove2Player({
                 <Ionicons name="close" size={18} color="#1F1B18" />
               </Pressable>
             </View>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: 24 }}>
-              {doc?.synced ? doc.lines.map((line, i) => {
-                const isAct = i === activeIdx;
-                return (
-                  <Pressable key={`${line.startMs}-${i}`} accessibilityRole="button" onPress={() => { services.playback.controller.seek(Math.max(0, (line.startMs + offset) / 1000)); setLyricsOpen(false); }} style={{ paddingVertical: 6 }}>
-                    <Text style={{ color: isAct ? '#1F1B18' : '#7D7670', fontSize: isAct ? 18 : 15, fontWeight: isAct ? '800' : '500' }}>
-                      {convertLyricScript(line.text, preferences.lyricChineseMode)}
-                    </Text>
-                    {!!line.translation && <Text style={{ color: '#978F88', fontSize: 12.5, marginTop: 2 }}>{line.translation}</Text>}
-                  </Pressable>
-                );
-              }) : (
-                <Text style={{ color: '#7D7670', fontSize: 14, paddingTop: 20 }}>暂无逐行时间轴歌词</Text>
-              )}
-            </ScrollView>
+            <Groove2LyricsList services={services} doc={doc} offset={offset} chineseMode={preferences.lyricChineseMode} onClose={() => setLyricsOpen(false)} />
           </View>
-        </View>
+        </View>}
       </Modal>
     </View>
   );

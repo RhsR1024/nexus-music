@@ -4,9 +4,9 @@ import {controls,sollinTokens} from './tokens.ts';
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
 import {useEffect,useMemo,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
-import {Alert, FlatList, Image, Linking, Pressable, ScrollView, StyleSheet, View, useWindowDimensions} from 'react-native';
+import {Alert, AppState, FlatList, Image, Linking, Pressable, ScrollView, StyleSheet, View, useWindowDimensions} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
-import {Modal} from './AdaptiveModal.tsx';
+import {Modal,usePresentationVisible} from './AdaptiveModal.tsx';
 import type {Services} from '../app/services.ts';
 import type {OnlinePlatform,Track} from '../domain/track.ts';
 import type {BrowseItem,FeaturedHomeData,NeteaseBanner} from '../providers/discovery.ts';
@@ -65,6 +65,7 @@ export interface DiscoveryTarget{platform:OnlinePlatform;collection:BrowseItem;k
 export function Discovery({
   services,
   embedded=false,
+  active=true,
   initialCollection,
   onClose,
   catalogShortcuts,
@@ -74,6 +75,7 @@ export function Discovery({
 }:{
   services:Services;
   embedded?:boolean;
+  active?:boolean;
   initialCollection?:DiscoveryTarget;
   onClose?:()=>void;
   catalogShortcuts?:ReactNode;
@@ -82,6 +84,9 @@ export function Discovery({
   bottomInset?:number;
 }){
   const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),{width,fontScale}=useWindowDimensions();
+  const presented=usePresentationVisible();
+  const [foreground,setForeground]=useState(AppState.currentState==='active');
+  useEffect(()=>{const sub=AppState.addEventListener('change',next=>setForeground(next==='active'));return()=>sub.remove();},[]);
   const sources=useSyncExternalStore(services.catalog.subscribe,services.catalog.getSnapshot);
   const preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
   const musicAccounts=useSyncExternalStore(services.musicAccounts.subscribe,services.musicAccounts.getSnapshot);
@@ -255,7 +260,7 @@ export function Discovery({
   },[embedded,platform,services]);
 
   useEffect(()=>{
-    if(!embedded||platform!=='wy'||inDetail||banners.length<2)return;
+    if(!embedded||!active||!presented||!foreground||platform!=='wy'||inDetail||banners.length<2)return;
     const widthStep=contentWidth??Math.max(1,width-40);
     const timer=setInterval(()=>{
       if(bannerDragging.current)return;
@@ -266,7 +271,7 @@ export function Discovery({
       });
     },5000);
     return()=>clearInterval(timer);
-  },[embedded,platform,inDetail,banners.length,contentWidth,width]);
+  },[embedded,active,presented,foreground,platform,inDetail,banners.length,contentWidth,width]);
 
   function openBanner(banner:NeteaseBanner){
     if(banner.targetType===1&&(banner.song||(banner.targetId&&/^\d+$/.test(banner.targetId)))){

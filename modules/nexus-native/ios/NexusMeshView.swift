@@ -17,14 +17,20 @@ final class MeshClock: ObservableObject {
 @available(iOS 18.0, *)
 private struct MeshContentView: View {
   let field: MeshField
+  let swiftUIColors: [Color]
   @ObservedObject var clock: MeshClock
+  init(field: MeshField, clock: MeshClock) {
+    self.field = field
+    self.swiftUIColors = field.colors.map { Color($0.cgColor) }
+    self.clock = clock
+  }
   var body: some View {
-    TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !clock.moving)) { context in
+    TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: !clock.moving)) { context in
       MeshGradient(
         width: 3,
         height: 3,
         points: field.points(at: clock.effectiveTime(context.date)).map { SIMD2<Float>(Float($0.x), Float($0.y)) },
-        colors: field.colors.map { Color($0.cgColor) })
+        colors: swiftUIColors)
         .scaleEffect(1.30)
         .ignoresSafeArea()
     }
@@ -41,13 +47,14 @@ private final class MeshCanvas: UIView {
   private var hostView: UIView? { hostController?.view }
   private let fallback = CAGradientLayer()
   private let clock = MeshClock()
+  private var appResigning = false
   private var canMove: Bool {
     MotionPolicy.allowsMotion(
       requested: requestedMotion,
       attached: window != nil,
-      appActive: UIApplication.shared.applicationState == .active,
+      appActive: !appResigning && UIApplication.shared.applicationState == .active,
       reduceMotion: UIAccessibility.isReduceMotionEnabled,
-      lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled)
+      lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState == .critical)
   }
   override init(frame: CGRect) {
     super.init(frame: frame)
@@ -57,14 +64,21 @@ private final class MeshCanvas: UIView {
     let center = NotificationCenter.default
     for name in [UIApplication.didBecomeActiveNotification, UIApplication.willResignActiveNotification,
                  UIApplication.didEnterBackgroundNotification, UIAccessibility.reduceMotionStatusDidChangeNotification,
-                 Notification.Name.NSProcessInfoPowerStateDidChange] {
-      center.addObserver(self, selector: #selector(environmentChanged), name: name, object: nil)
+                 Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification] {
+      center.addObserver(self, selector: #selector(environmentChanged(_:)), name: name, object: nil)
     }
   }
   required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
   deinit { NotificationCenter.default.removeObserver(self) }
   override func didMoveToWindow() { super.didMoveToWindow(); syncMotion() }
-  @objc private func environmentChanged() { syncMotion() }
+  @objc private func environmentChanged(_ note: Notification) {
+    if note.name == UIApplication.willResignActiveNotification || note.name == UIApplication.didEnterBackgroundNotification {
+      appResigning = true
+    } else if note.name == UIApplication.didBecomeActiveNotification {
+      appResigning = false
+    }
+    syncMotion()
+  }
   override func layoutSubviews() {
     super.layoutSubviews()
     CATransaction.begin(); CATransaction.setDisableActions(true)
