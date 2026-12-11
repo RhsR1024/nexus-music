@@ -73,7 +73,14 @@ final class SourceSettingsTests: XCTestCase {
     func selected()->Bool{let end=Date().addingTimeInterval(2);repeat{if tab.isSelected{return true};RunLoop.current.run(until:Date().addingTimeInterval(0.1))}while Date()<end;return tab.isSelected}
     if !selected() {XCTContext.runActivity(named:"Settings tab remained unselected; repeat its visible control"){_ in XCTAssertTrue(tab.isHittable);tab.tap()}}
     XCTAssertTrue(selected(),"Settings tab must actually become selected")
-    for _ in 0..<3 {let back=app.buttons["settings-back"];if !waitForHittable(back,timeout:0.2){break};back.tap()}
+    RunLoop.current.run(until:Date().addingTimeInterval(0.25))
+    for _ in 0..<3 {
+      if app.buttons["settings-open-appearance"].exists { break }
+      let back=app.buttons["settings-back"]
+      if !back.exists || !back.isHittable { break }
+      back.tap()
+      RunLoop.current.run(until:Date().addingTimeInterval(0.35))
+    }
     var settingsPage="home"
     let sheetIDs=["background":"theme-background-sheet","theme":"theme-mode-sheet","skins":"player-style-sheet","mini":"mini-settings-sheet","navigation":"navigation-style-sheet","icons":"app-icon-sheet","globalFont":"global-font-sheet","lyricFont":"lyric-font-sheet"]
     func pageIsOpen(_ target:String)->Bool{
@@ -2096,6 +2103,9 @@ final class SourceSettingsTests: XCTestCase {
     RunLoop.current.run(until:Date().addingTimeInterval(4));XCTAssertNotEqual(progress.value as? String,before)
     app.buttons["暂停"].firstMatch.tap();app.buttons["收起播放页"].firstMatch.tap()
     openSettings(app,page:"accounts")
+    selectAccountTab(app,platform:provider)
+    let toggleImport=app.buttons["toggle-manual-import-"+provider]
+    if toggleImport.waitForExistence(timeout:5){reach(toggleImport);toggleImport.tap()}
     let suffix=provider=="wy" ? "":"-"+provider,platform=qq ? "QQ":kg ? "Kugou":mvs ? "NetEase MV":albums ? "NetEase album":"NetEase"
     let prefix=mvs ? "account-mvs":albums ? "account-albums":"account-playlists"+suffix
     let login=app.buttons[prefix+"-login"],required=app.staticTexts[prefix+"-login-required"],load=app.buttons[prefix+"-load"]
@@ -2142,7 +2152,7 @@ final class SourceSettingsTests: XCTestCase {
     image("Real official \(platform) page opened from account playlist entry")
     bar.buttons["关闭"].tap();XCTAssertTrue(waitForGone(bar,timeout:15));reach(login);XCTAssertTrue(required.exists);XCTAssertFalse(load.exists)
     }
-    app.terminate();app.launch();openSettings(app,page:"accounts");reach(login);XCTAssertTrue(required.exists);XCTAssertFalse(load.exists);XCTAssertFalse(app.buttons[kg ? "remove-music-account-kg":qq ? "verify-music-account-tx":"verify-music-account-wy"].exists);image("Real \(platform) playlist remains unauthenticated after cancellation and restart")
+    app.terminate();app.launch();openSettings(app,page:"accounts");selectAccountTab(app,platform:provider);if toggleImport.waitForExistence(timeout:5){reach(toggleImport);toggleImport.tap()};reach(login);XCTAssertTrue(required.exists);XCTAssertFalse(load.exists);XCTAssertFalse(app.buttons[kg ? "remove-music-account-kg":qq ? "verify-music-account-tx":"verify-music-account-wy"].exists);image("Real \(platform) playlist remains unauthenticated after cancellation and restart")
   }
   func testLiveQQWebLogin() throws {
     XCUIDevice.shared.orientation = .portrait;defer{XCUIDevice.shared.orientation = .portrait}
@@ -3242,8 +3252,14 @@ final class SourceSettingsTests: XCTestCase {
     app.launchEnvironment["NEXUS_UI_QQ_FAVORITE_FIXTURE"]="1"
     app.launch()
     func reach(_ element:XCUIElement){
-      for _ in 0..<16 {if element.isHittable{break};let above=element.exists && element.frame.midY<app.frame.midY
-        app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.35 : 0.7)).press(forDuration:0.05,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.7 : 0.35)))}
+      for _ in 0..<16 {
+        var bottomLimit=app.frame.maxY-110
+        let mini=app.descendants(matching:.any).matching(identifier:"mini-player").firstMatch
+        if mini.exists && mini.frame.minY > app.frame.minY+160 { bottomLimit = min(bottomLimit, mini.frame.minY-12) }
+        if element.exists && element.isHittable && element.frame.minY >= app.frame.minY+40 && element.frame.maxY <= bottomLimit {break}
+        let above=element.exists && element.frame.midY<app.frame.midY
+        app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.35 : 0.7)).press(forDuration:0.05,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.7 : 0.35)))
+      }
       XCTAssertTrue(element.isHittable,"Expected visible control: \(element.identifier)")
     }
     func revealFull(_ element:XCUIElement){
@@ -3301,8 +3317,14 @@ final class SourceSettingsTests: XCTestCase {
     app.launchEnvironment["NEXUS_UI_WY_FAVORITE_FIXTURE"]="1"
     app.launch()
     func reach(_ element:XCUIElement){
-      for _ in 0..<16 {if element.isHittable{break};let above=element.exists && element.frame.midY<app.frame.midY
-        app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.35 : 0.7)).press(forDuration:0.05,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.7 : 0.35)))}
+      for _ in 0..<16 {
+        var bottomLimit=app.frame.maxY-110
+        let mini=app.descendants(matching:.any).matching(identifier:"mini-player").firstMatch
+        if mini.exists && mini.frame.minY > app.frame.minY+160 { bottomLimit = min(bottomLimit, mini.frame.minY-12) }
+        if element.exists && element.isHittable && element.frame.minY >= app.frame.minY+40 && element.frame.maxY <= bottomLimit {break}
+        let above=element.exists && element.frame.midY<app.frame.midY
+        app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.35 : 0.7)).press(forDuration:0.05,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.7 : 0.35)))
+      }
       XCTAssertTrue(element.isHittable,"Expected visible control: \(element.identifier)")
     }
     func revealFull(_ element:XCUIElement){
@@ -3383,6 +3405,8 @@ final class SourceSettingsTests: XCTestCase {
     func image(_ name:String){let shot=XCTAttachment(screenshot:XCUIScreen.main.screenshot());shot.name=name;shot.lifetime = .keepAlways;add(shot)}
     _=try control("reset=1")
     openSettings(app,page:"accounts")
+    let toggleImport=app.buttons["toggle-manual-import-wy"]
+    if toggleImport.waitForExistence(timeout:10){reveal(toggleImport);toggleImport.tap()}
     let card=app.descendants(matching:.any).matching(identifier:"account-playlists-card").firstMatch
     XCTAssertTrue(card.waitForExistence(timeout:20),"The NetEase account playlist card must be available")
     let load=app.buttons["account-playlists-load"]
@@ -3621,6 +3645,8 @@ final class SourceSettingsTests: XCTestCase {
     }
     _=try control("reset=1")
     openSettings(app,page:"accounts")
+    let toggleImport=app.buttons["toggle-manual-import-wy"]
+    if toggleImport.waitForExistence(timeout:10){reveal(toggleImport);toggleImport.tap()}
     let card=app.descendants(matching:.any).matching(identifier:"account-playlists-card").firstMatch
     XCTAssertTrue(card.waitForExistence(timeout:20),"The NetEase account playlist card must be available")
     let load=app.buttons["account-playlists-load"]
@@ -4051,7 +4077,13 @@ final class SourceSettingsTests: XCTestCase {
     let fixtureAccount=app.buttons.matching(NSPredicate(format:"label CONTAINS %@","fixture-user")).firstMatch
     if fixtureAccount.waitForExistence(timeout:5) && !fixtureAccount.label.hasPrefix("● "){fixtureAccount.tap()}
     let folder=app.buttons["文件夹：Fixture album"];XCTAssertTrue(folder.waitForExistence(timeout:20))
-    waitForWebDAVControl(folder,in:app);folder.tap()
+    let backDir=app.buttons["返回上级目录"]
+    for _ in 0..<3 {
+      _=dismissPasswordSuggestion(in:app)
+      waitForWebDAVControl(folder,in:app);folder.tap()
+      if backDir.waitForExistence(timeout:5){break}
+      _=dismissPasswordSuggestion(in:app)
+    }
     let tagged=app.buttons.matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@","webdav-track-album/Remote%20Fixture.mp3","已读取远程音频标签")).firstMatch
     XCTAssertTrue(tagged.waitForExistence(timeout:20));XCTAssertTrue(tagged.label.contains("Synthetic tagged tone"))
     let song=app.buttons["webdav-track-album/Remote%20Fixture.mp3"];XCTAssertTrue(song.isEnabled);waitForWebDAVControl(song,in:app);song.tap()
@@ -4069,8 +4101,20 @@ final class SourceSettingsTests: XCTestCase {
     verifyLiveSpectrumOnPlayer(app,timeout:10);XCTAssertTrue(app.buttons["Synthetic embedded lyric"].waitForExistence(timeout:10))
     let image=XCTAttachment(screenshot:app.screenshot());image.lifetime = .keepAlways;add(image)
     app.buttons["暂停"].firstMatch.tap();app.terminate();app.launch()
-    app.descendants(matching:.any).matching(identifier:"tab-library").firstMatch.tap();entry.tap();let fixtureAccountAfterRestart=app.buttons.matching(NSPredicate(format:"label CONTAINS %@","fixture-user")).firstMatch;if fixtureAccountAfterRestart.waitForExistence(timeout:5) && !fixtureAccountAfterRestart.label.hasPrefix("● "){fixtureAccountAfterRestart.tap()};XCTAssertTrue(folder.waitForExistence(timeout:10));folder.tap()
+    let libraryAfterRestart=app.descendants(matching:.any).matching(identifier:"tab-library").firstMatch;XCTAssertTrue(libraryAfterRestart.waitForExistence(timeout:15));libraryAfterRestart.tap();XCTAssertTrue(entry.waitForExistence(timeout:15))
+    for _ in 0..<6 {
+      if entry.exists && entry.isHittable && entry.frame.maxY < app.frame.height - 200 { break }
+      app.swipeUp()
+    }
+    XCTAssertTrue(entry.isHittable);entry.tap();let fixtureAccountAfterRestart=app.buttons.matching(NSPredicate(format:"label CONTAINS %@","fixture-user")).firstMatch;if fixtureAccountAfterRestart.waitForExistence(timeout:5) && !fixtureAccountAfterRestart.label.hasPrefix("● "){fixtureAccountAfterRestart.tap()};XCTAssertTrue(folder.waitForExistence(timeout:10))
+    for _ in 0..<3 {
+      _=dismissPasswordSuggestion(in:app)
+      waitForWebDAVControl(folder,in:app);folder.tap()
+      if backDir.waitForExistence(timeout:5){break}
+      _=dismissPasswordSuggestion(in:app)
+    }
     XCTAssertTrue(tagged.waitForExistence(timeout:20));song.tap();app.buttons["管理WebDAV连接"].tap()
+    XCTAssertTrue(app.buttons["移除WebDAV连接：fixture-user"].waitForExistence(timeout:10))
     let remainingAccounts=app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@","移除WebDAV连接：")).count-1
     XCTAssertGreaterThanOrEqual(remainingAccounts,0)
     app.buttons["移除WebDAV连接：fixture-user"].tap();app.alerts.buttons["移除"].tap()
@@ -5781,15 +5825,22 @@ final class SourceSettingsTests: XCTestCase {
       }
       func actions(){if !element("photo-quick-actions").exists{app.buttons["photo-actions-toggle"].tap()};XCTAssertTrue(element("photo-quick-actions").waitForExistence(timeout:5))}
       func cycle(_ target:String){
-        for _ in 0..<3 {let button=app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@","循环：")).firstMatch;if button.label==target{break};button.tap()}
-        XCTAssertTrue(app.buttons[target].exists)
+        for _ in 0..<4 {
+          let button=app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@","播放模式：")).firstMatch
+          XCTAssertTrue(button.waitForExistence(timeout:5))
+          if button.label==target{break}
+          let previous=button.label
+          button.tap()
+          _=XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate{_,_ in button.exists && button.label != previous},object:nil)],timeout:3)
+        }
+        XCTAssertTrue(app.buttons[target].waitForExistence(timeout:5))
       }
       app.buttons["更多播放控制"].tap();app.buttons["队列与播放选项"].tap()
       let shuffled=app.buttons["随机：开"].exists
       if shuffled{let button=app.buttons["随机：开"];reveal(button);button.tap()}
       let close=app.buttons["收起播放选项"];reveal(close);close.tap()
       XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate{_,_ in !close.exists && app.buttons["暂停"].isHittable},object:nil)],timeout:8),.completed)
-      actions();let repeatBefore=app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@","循环：")).firstMatch.label;cycle("循环：all")
+      actions();let repeatBefore=app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@","播放模式：")).firstMatch.label;cycle("播放模式：列表循环")
       if element("photo-quick-actions").exists{app.buttons["photo-actions-toggle"].tap()}
       for (index,kind) in ["portrait","landscape","missing","corrupt","portrait"].enumerated() {
         XCTAssertTrue(app.staticTexts[kind+" artwork tone"].waitForExistence(timeout:10));XCTAssertTrue(app.buttons["暂停"].waitForExistence(timeout:10));app.buttons["暂停"].tap()
@@ -5798,9 +5849,13 @@ final class SourceSettingsTests: XCTestCase {
         if valid {
           var measured: CGRect?,expected:CGFloat=0
           let rendered=XCTNSPredicateExpectation(predicate:NSPredicate{_,_ in
-            guard element("photo-hero-image").exists,let image=BackgroundPixels.decode(XCUIScreen.main.screenshot().pngRepresentation),let bounds=BackgroundPixels.greenBounds(image) else{return false}
+            let hero=element("photo-hero-image")
+            guard hero.exists,let image=BackgroundPixels.decode(XCUIScreen.main.screenshot().pngRepresentation),let bounds=BackgroundPixels.greenBounds(image) else{return false}
             let source=kind=="portrait" ? CGSize(width:64,height:256):CGSize(width:256,height:64)
-            expected=16*max(CGFloat(image.width)/source.width,CGFloat(image.height)/source.height);measured=bounds
+            let scale=app.frame.width>0 ? CGFloat(image.width)/app.frame.width : 1
+            let containerW=hero.frame.width>10 ? hero.frame.width*scale : CGFloat(image.width)
+            let containerH=hero.frame.height>10 ? hero.frame.height*scale : CGFloat(image.height)
+            expected=16*max(containerW/source.width,containerH/source.height);measured=bounds
             return abs(bounds.width/bounds.height-1)<0.12 && abs(bounds.width/expected-1)<0.2 && abs(bounds.height/expected-1)<0.2
           },object:nil)
           XCTAssertEqual(XCTWaiter.wait(for:[rendered],timeout:12),.completed,"The actual raster circle must remain circular under cover cropping: \(kind), bounds \(String(describing:measured)), expected diameter \(expected)")
@@ -5820,8 +5875,10 @@ final class SourceSettingsTests: XCTestCase {
       let remove=app.buttons["移除连接：fixture-photo"];reveal(remove);remove.tap();app.alerts.buttons["移除"].tap();XCTAssertTrue(app.staticTexts["连接与凭据已移除"].waitForExistence(timeout:10));return
     }
     if stage {
-      XCTAssertTrue(app.buttons["暂停"].waitForExistence(timeout:10));app.buttons["暂停"].tap()
       let progress=element("播放进度")
+      XCTAssertTrue(progress.waitForExistence(timeout:10))
+      XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"isEnabled == true"),object:progress)],timeout:15),.completed,"Stage track must reach native ready state before pausing to seek")
+      XCTAssertTrue(app.buttons["暂停"].waitForExistence(timeout:10));app.buttons["暂停"].tap()
       XCTAssertTrue(progress.isHittable)
       progress.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap()
       expectation(for:NSPredicate(format:"value == %@","1:00 / 2:00"),evaluatedWith:progress);waitForExpectations(timeout:5)
@@ -5871,9 +5928,13 @@ final class SourceSettingsTests: XCTestCase {
       let remove=app.buttons["移除连接：fixture-user"];reveal(remove);remove.tap();app.alerts.buttons["移除"].tap();XCTAssertTrue(app.staticTexts["连接与凭据已移除"].waitForExistence(timeout:10));return
     }
     if photo {
-      XCTAssertTrue(app.buttons["暂停"].waitForExistence(timeout:10));app.buttons["暂停"].tap()
       let viewport=element("photo-lyric-viewport"),list=element("photo-lyrics-list"),info=element("photo-song-info")
-      XCTAssertTrue(list.waitForExistence(timeout:10));XCTAssertTrue(app.buttons["播放"].isHittable)
+      XCTAssertTrue(element("photo-player").waitForExistence(timeout:10))
+      XCTAssertTrue(list.waitForExistence(timeout:10))
+      let pause=app.buttons["暂停"].firstMatch
+      XCTAssertTrue(pause.waitForExistence(timeout:10));pause.tap()
+      XCTAssertTrue(app.buttons["播放"].firstMatch.waitForExistence(timeout:10))
+      XCTAssertTrue(app.buttons["播放"].isHittable)
       XCTAssertGreaterThan(viewport.frame.height,100);XCTAssertTrue(app.frame.insetBy(dx:-1,dy:-1).contains(viewport.frame));XCTAssertTrue(app.frame.insetBy(dx:-1,dy:-1).contains(info.frame))
       openPhotoLyricSource(app)
       let portrait=XCTAttachment(screenshot:XCUIScreen.main.screenshot());portrait.name=largeText ? "Photo accessibility lyrics and song controls":"Photo portrait composition";portrait.lifetime = .keepAlways;add(portrait)
@@ -5923,6 +5984,10 @@ final class SourceSettingsTests: XCTestCase {
       XCTAssertTrue(app.staticTexts["连接与凭据已移除"].waitForExistence(timeout:10))
       return
     }
+    let progressBeforePause=element("播放进度")
+    if progressBeforePause.waitForExistence(timeout:10) {
+      _ = XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"isEnabled == true"),object:progressBeforePause)],timeout:15)
+    }
     XCTAssertTrue(app.buttons["暂停"].waitForExistence(timeout:10));app.buttons["暂停"].tap()
     let lyrics=app.buttons[am ? "am-content-lyrics":"am2-content-lyrics"];XCTAssertTrue(lyrics.isHittable);lyrics.tap()
     XCTAssertTrue(element(am ? "am-lyrics-list":"am2-lyrics-list").waitForExistence(timeout:10))
@@ -5964,7 +6029,13 @@ final class SourceSettingsTests: XCTestCase {
       XCUIDevice.shared.orientation = .portrait
       XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate{_,_ in app.frame.height>app.frame.width},object:nil)],timeout:10),.completed)
     }
-    app.buttons["收起播放页"].tap();openNavidromeSources(app)
+    let dismissPlayer=app.buttons["收起播放页"]
+    if !dismissPlayer.exists {
+      let returnCover=app.buttons[am ? "am-return-cover":"am2-return-cover"]
+      if returnCover.waitForExistence(timeout:5){returnCover.tap()}
+      XCTAssertTrue(dismissPlayer.waitForExistence(timeout:5))
+    }
+    dismissPlayer.tap();openNavidromeSources(app)
     app.buttons["移除连接：fixture-user"].tap();app.alerts.buttons["移除"].tap()
     XCTAssertTrue(app.staticTexts["连接与凭据已移除"].waitForExistence(timeout:10))
     openSettings(app,page:"skins");let classic=element("player-layout-classic");reveal(classic);classic.tap()
@@ -7020,7 +7091,11 @@ final class SourceSettingsTests: XCTestCase {
     XCTAssertTrue(entry.waitForExistence(timeout:20));reach(entry)
     evidence("Discover exposes the bounded public-category style recommendation entry")
     _=try controlState("holdStyleCategories=1")
-    entry.tap()
+    for _ in 0..<3 {
+      if element("style-recommendation-sheet").exists { break }
+      reach(entry);entry.tap()
+      if element("style-recommendation-sheet").waitForExistence(timeout:8){break}
+    }
     XCTAssertTrue(element("style-recommendation-sheet").waitForExistence(timeout:10))
     XCTAssertEqual(count.label,"已选 0/5")
     XCTAssertTrue(app.staticTexts["正在读取公开分类…"].waitForExistence(timeout:10))
@@ -7104,7 +7179,7 @@ final class SourceSettingsTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Synthetic shared playlist"].waitForExistence(timeout:20))
     XCTAssertTrue(app.staticTexts["网易 · 已加载 2 / 2 首"].waitForExistence(timeout:10))
     evidence("A recommendation opens the existing public playlist detail")
-    let back=app.buttons["返回歌单广场"];reach(back);back.tap()
+    let back=app.buttons.matching(NSPredicate(format:"label IN %@",["返回精选","返回歌单广场"])).firstMatch;reach(back);back.tap()
     XCTAssertTrue(entry.waitForExistence(timeout:10))
 
     reach(entry);entry.tap()
@@ -7117,12 +7192,20 @@ final class SourceSettingsTests: XCTestCase {
     let app=XCUIApplication();app.launch()
     func tab(_ name:String){let item=app.descendants(matching:.any).matching(identifier:"tab-"+name).firstMatch;XCTAssertTrue(item.waitForExistence(timeout:15));item.tap()}
     func reach(_ element:XCUIElement){
-      for _ in 0..<16 {if element.isHittable{break};let above=element.exists && element.frame.midY<app.frame.midY
-        app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.35 : 0.7)).press(forDuration:0.05,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.7 : 0.35)))}
+      for _ in 0..<16 {
+        var bottomLimit=app.frame.maxY-110
+        let mini=app.descendants(matching:.any).matching(identifier:"mini-player").firstMatch
+        if mini.exists && mini.frame.minY > app.frame.minY+160 { bottomLimit = min(bottomLimit, mini.frame.minY-12) }
+        if element.exists && element.isHittable && element.frame.minY >= app.frame.minY+40 && element.frame.maxY <= bottomLimit {break}
+        let above=element.exists && element.frame.midY<app.frame.midY
+        app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.35 : 0.7)).press(forDuration:0.05,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.7 : 0.35)))
+      }
       XCTAssertTrue(element.isHittable,"Expected visible control: \(element.identifier)")
     }
     func evidence(_ name:String){let attachment=XCTAttachment(screenshot:app.screenshot());attachment.name=name;attachment.lifetime = .keepAlways;add(attachment)}
-    func detail(){let first=app.buttons["discovery-item-0"];XCTAssertTrue(first.waitForExistence(timeout:15));reach(first);first.tap();XCTAssertTrue(app.buttons["刷新歌单"].waitForExistence(timeout:10))}
+    func ensurePlaylistsTab(){let playlists=app.descendants(matching:.any).matching(NSPredicate(format:"label == %@","歌单")).firstMatch;if playlists.waitForExistence(timeout:3) && !playlists.isSelected{reach(playlists);playlists.tap()}}
+    func switchDiscoverPlatform(_ id:String){let trigger=app.buttons["discovery-platform-trigger"];XCTAssertTrue(trigger.waitForExistence(timeout:10));reach(trigger);trigger.tap();let option=app.descendants(matching:.any).matching(identifier:"platform-"+id).firstMatch;XCTAssertTrue(option.waitForExistence(timeout:10));option.tap()}
+    func detail(){ensurePlaylistsTab();let first=app.buttons["discovery-item-0"];XCTAssertTrue(first.waitForExistence(timeout:15));reach(first);first.tap();XCTAssertTrue(app.buttons["刷新歌单"].waitForExistence(timeout:10))}
     let more=app.buttons["更多操作：Synthetic discovery one"]
     let panel=app.descendants(matching:.any).matching(identifier:"discovery-actions").firstMatch
     func action(_ name:String)->XCUIElement{app.buttons["discovery-action-"+name]}
@@ -7142,6 +7225,7 @@ final class SourceSettingsTests: XCTestCase {
     XCTAssertTrue(linkInput.waitForExistence(timeout:10))
     let linkPreview=app.buttons["discovery-link-preview"]
     func replaceLink(_ value:String){
+      reach(linkInput)
       replaceText(linkInput,with:value)
     }
     replaceLink("https://music.163.com.attacker.invalid/playlist?id=101")
@@ -7198,7 +7282,7 @@ final class SourceSettingsTests: XCTestCase {
     evidence("Discovery selection cleared without submitting songs")
     selectAll.tap();XCTAssertEqual(selection.label,"已选 2 / 2 首")
     app.buttons["discovery-cancel-selection"].tap();XCTAssertTrue(waitForGone(selection,timeout:5))
-    let back=app.buttons["返回歌单广场"];reach(back);back.tap();detail()
+    let back=app.buttons.matching(NSPredicate(format:"label IN %@",["返回精选","返回歌单广场"])).firstMatch;reach(back);back.tap();detail()
     _=try control("holdNext=1");defer{_=try? control("release=1")}
     reach(importButton);importButton.tap();XCTAssertTrue(app.buttons["取消读取"].waitForExistence(timeout:10))
     let held=XCTNSPredicateExpectation(predicate:NSPredicate{_,_ in (try? control())==1},object:nil)
@@ -7209,7 +7293,7 @@ final class SourceSettingsTests: XCTestCase {
     XCTAssertTrue(importButton.isEnabled);XCTAssertFalse(app.buttons["取消读取"].exists)
     XCTAssertEqual(try control("release=1"),0);XCTAssertFalse(app.alerts["导入公开歌单"].exists,"A cancelled request must never present a late import confirmation")
     importButton.tap();XCTAssertTrue(app.alerts["导入公开歌单"].waitForExistence(timeout:10));app.alerts.buttons["取消"].tap();evidence("Discovery navigation cancels full read and allows a fresh import preview")
-    reach(back);back.tap();let kuwo=app.descendants(matching:.any).matching(identifier:"酷我").firstMatch;reach(kuwo);kuwo.tap();detail()
+    reach(back);back.tap();switchDiscoverPlatform("kw");detail()
     reach(importButton);importButton.tap()
     let incomplete=app.staticTexts["歌曲数量与平台声明不符，未导入不完整歌单 原音乐库保留。"]
     XCTAssertTrue(incomplete.waitForExistence(timeout:10));XCTAssertFalse(app.alerts["导入公开歌单"].exists);XCTAssertTrue(importButton.isEnabled);XCTAssertTrue(more.exists == false)
@@ -7236,7 +7320,7 @@ final class SourceSettingsTests: XCTestCase {
     XCTAssertTrue(replacement.waitForExistence(timeout:10));XCTAssertEqual(filter.value as? String,"Recovery marker")
     reach(next);next.tap();count("101 / 101");XCTAssertTrue(app.buttons.containing(NSPredicate(format:"label CONTAINS %@","Recovery marker replacement two")).firstMatch.waitForExistence(timeout:10))
     evidence("Successful refresh replaces rows and resets the next page")
-    reach(back);back.tap();let netease=app.descendants(matching:.any).matching(identifier:"网易").firstMatch;reach(netease);netease.tap();detail()
+    reach(back);back.tap();switchDiscoverPlatform("wy");detail()
     reach(more);evidence("Discovery compact song rows");actions()
     XCTAssertTrue(action("本地收藏").exists);evidence("Embedded discovery song actions")
     action("本地收藏").tap();actions();XCTAssertTrue(action("取消本地收藏").waitForExistence(timeout:5));action("取消本地收藏").tap()
@@ -7534,66 +7618,91 @@ final class SourceSettingsTests: XCTestCase {
     func reveal(_ element:XCUIElement) {
       for _ in 0..<36 {
         let surface=app.descendants(matching:.any).matching(identifier:viewportID).firstMatch,viewport=surface.frame
-        if element.exists && element.isHittable && element.frame.minY >= viewport.minY+8 && element.frame.maxY <= viewport.maxY-8 { return }
+        var bottomLimit=viewport.maxY-8
+        let mini=app.descendants(matching:.any).matching(identifier:"mini-player").firstMatch
+        if mini.exists && mini.frame.minY > viewport.minY+120 { bottomLimit = min(bottomLimit, mini.frame.minY-8) }
+        let tabBar=app.descendants(matching:.any).matching(identifier:"tab-settings").firstMatch
+        if tabBar.exists && tabBar.frame.minY > viewport.minY+120 { bottomLimit = min(bottomLimit, tabBar.frame.minY-12) }
+        if element.exists && element.isHittable && element.frame.minY >= viewport.minY+8 && element.frame.maxY <= bottomLimit { return }
         let above=element.exists && element.frame.minY < viewport.minY+8
         // Left content padding avoids both curve/slider responders and the
         // native scroll indicator at the right edge (x396 on the cloud phone).
-        surface.coordinate(withNormalizedOffset:CGVector(dx:0.04,dy:above ? 0.25 : 0.75)).press(forDuration:0.05,thenDragTo:surface.coordinate(withNormalizedOffset:CGVector(dx:0.04,dy:above ? 0.75 : 0.25)))
+        surface.coordinate(withNormalizedOffset:CGVector(dx:0.04,dy:above ? 0.25 : 0.65)).press(forDuration:0.05,thenDragTo:surface.coordinate(withNormalizedOffset:CGVector(dx:0.04,dy:above ? 0.65 : 0.25)))
       }
       let failure=XCTAttachment(screenshot:app.screenshot());failure.name="EQ scroll reachability failure";failure.lifetime = .keepAlways;add(failure)
       XCTFail("Control not fully visible: \(element)\n\(app.debugDescription)")
     }
+    func waitSelected(_ element:XCUIElement,_ expected:Bool=true,_ message:String="",file:StaticString=#filePath,line:UInt=#line) {
+      let pred=NSPredicate{_,_ in element.exists && element.isSelected == expected}
+      let result=XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:pred,object:nil)],timeout:5)
+      if result != .completed {
+        let snap=XCTAttachment(screenshot:app.screenshot());snap.name="EQ waitSelected timeout";snap.lifetime = .keepAlways;add(snap)
+        let lines=app.debugDescription.split(separator:"\n").filter{$0.contains("Nexus EQ Test")||$0.contains("eq-builtin")||$0.contains("eq-preamp")||$0.contains("eq-curve")||$0.contains("Selected")}.prefix(15).joined(separator:" | ")
+        XCTFail("\(message) expected isSelected=\(expected) exists=\(element.exists) actual=\(element.exists ? element.isSelected : false) frame=\(element.exists ? NSCoder.string(for:element.frame) : "none") label=\(element.exists ? element.label : "none") TREE=\(lines)",file:file,line:line)
+      }
+    }
+    func waitValue(_ element:XCUIElement,_ expected:String,_ message:String="",file:StaticString=#filePath,line:UInt=#line) {
+      let pred=NSPredicate{_,_ in element.exists && (element.value as? String) == expected}
+      XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:pred,object:nil)],timeout:5),.completed,message,file:file,line:line)
+    }
+    func waitLabel(_ element:XCUIElement,_ expected:String,_ message:String="",file:StaticString=#filePath,line:UInt=#line) {
+      let pred=NSPredicate{_,_ in element.exists && element.label == expected}
+      XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:pred,object:nil)],timeout:5),.completed,message,file:file,line:line)
+    }
+    let stalePreset=app.buttons["删除预设Nexus EQ Test"]
+    if stalePreset.exists { reveal(stalePreset); stalePreset.tap(); _ = waitForGone(stalePreset, timeout: 5) }
     let flat=app.buttons["eq-builtin-0"],bass=app.buttons["eq-builtin-1"];reveal(flat);flat.tap()
-    XCTAssertTrue(flat.isSelected)
+    waitSelected(flat,true)
     XCTAssertEqual(flat.frame.minY,bass.frame.minY,accuracy:1,"Normal phone type size shows two preset cards per row")
     XCTAssertGreaterThanOrEqual(flat.frame.height,44)
-    bass.tap();XCTAssertTrue(bass.isSelected);XCTAssertFalse(flat.isSelected)
+    bass.tap();waitSelected(bass,true);waitSelected(flat,false)
     let cardsImage=XCTAttachment(screenshot:app.screenshot());cardsImage.name="EQ preset cards and selected bass";cardsImage.lifetime = .keepAlways;add(cardsImage)
-    flat.tap();XCTAssertTrue(flat.isSelected);XCTAssertFalse(bass.isSelected)
+    flat.tap();waitSelected(flat,true);waitSelected(bass,false)
     let empty=app.staticTexts["eq-custom-empty"];reveal(empty);XCTAssertTrue(empty.exists)
     let slider=app.descendants(matching:.any).matching(identifier:"eq-preamp-slider").firstMatch;reveal(slider)
     slider.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).press(forDuration:0.1,thenDragTo:slider.coordinate(withNormalizedOffset:CGVector(dx:0.75,dy:0.5)))
-    let value=app.staticTexts["eq-preamp-slider-value"];XCTAssertTrue(value.label.contains("+"));let savedValue=value.label
-    reveal(flat);XCTAssertFalse(flat.isSelected,"Changing only preamp also clears preset selection")
+    let value=app.staticTexts["eq-preamp-slider-value"];XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate{_,_ in value.exists && value.label.contains("+")},object:nil)],timeout:5),.completed);let savedValue=value.label
+    reveal(flat);waitSelected(flat,false,"Changing only preamp also clears preset selection")
     let curve=app.descendants(matching:.any).matching(identifier:"eq-curve").firstMatch;reveal(curve)
     curve.coordinate(withNormalizedOffset:CGVector(dx:0.45,dy:0.5)).press(forDuration:0.1,thenDragTo:curve.coordinate(withNormalizedOffset:CGVector(dx:0.45,dy:0.25)))
     XCTAssertTrue(app.descendants(matching:.any).matching(identifier:"tab-settings").firstMatch.isSelected)
-    let band=app.staticTexts["eq-band-slider-value"];XCTAssertNotEqual(band.label,"0.0 dB");let savedCurve=curve.value as? String;XCTAssertTrue(savedCurve?.contains("500 Hz "+band.label) == true)
+    let band=app.staticTexts["eq-band-slider-value"];XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate{_,_ in band.exists && band.label != "0.0 dB"},object:nil)],timeout:5),.completed);let savedCurve=curve.value as? String;XCTAssertTrue(savedCurve?.contains("500 Hz "+band.label) == true)
     let name=app.textFields["eq-preset-name"];reveal(name)
     name.tap();for character in "Nexus EQ Test" {name.typeText(String(character))};name.typeText("\n")
     let save=app.buttons["eq-save-preset"];reveal(save);save.tap()
     XCTAssertTrue(app.buttons["Nexus EQ Test"].waitForExistence(timeout:5))
-    XCTAssertTrue(app.buttons["Nexus EQ Test"].isSelected);XCTAssertFalse(empty.exists)
+    waitSelected(app.buttons["Nexus EQ Test"],true);XCTAssertFalse(empty.exists)
     let screenshot=XCTAttachment(screenshot:app.screenshot());screenshot.lifetime = .keepAlways;add(screenshot)
     app.terminate();app.launch();openSettings(app,page:"equalizer")
     let preset=app.buttons["Nexus EQ Test"];reveal(preset);preset.tap()
-    XCTAssertTrue(preset.isSelected)
-    let enabled=app.switches["启用均衡器"];reveal(enabled);if enabled.value as? String != "1"{enabled.tap()};XCTAssertEqual(enabled.value as? String,"1")
-    let zero=app.buttons["前级归零"];reveal(zero);zero.tap();XCTAssertEqual(value.label,"0.0 dB")
+    waitSelected(preset,true)
+    let enabled=app.switches["启用均衡器"];reveal(enabled);if enabled.value as? String != "1"{enabled.tap()};waitValue(enabled,"1")
+    let zero=app.buttons["前级归零"];reveal(zero);zero.tap();waitLabel(value,"0.0 dB")
     reveal(curve);XCTAssertEqual(curve.value as? String,savedCurve,"Zeroing preamp must preserve every band")
-    reveal(preset);XCTAssertFalse(preset.isSelected,"Actual preamp participates in selected state");preset.tap()
-    reveal(enabled);enabled.tap();XCTAssertEqual(enabled.value as? String,"0")
-    reveal(value);XCTAssertEqual(value.label,savedValue);reveal(curve);XCTAssertEqual(curve.value as? String,savedCurve,"Disabling preserves the configured curve")
+    reveal(preset);waitSelected(preset,false,"Actual preamp participates in selected state");preset.tap();waitSelected(preset,true)
+    reveal(enabled);enabled.tap();waitValue(enabled,"0")
+    reveal(value);waitLabel(value,savedValue);reveal(curve);XCTAssertEqual(curve.value as? String,savedCurve,"Disabling preserves the configured curve")
     app.terminate();app.launch();openSettings(app,page:"equalizer")
     reveal(enabled);XCTAssertEqual(enabled.value as? String,"0","Bypass choice persists across restart")
     reveal(value);XCTAssertEqual(value.label,savedValue);reveal(curve);XCTAssertEqual(curve.value as? String,savedCurve)
-    reveal(preset);XCTAssertTrue(preset.isSelected,"Disabled EQ still identifies its actual configured preset")
-    reveal(enabled);enabled.tap();XCTAssertEqual(enabled.value as? String,"1")
-    let reset=app.buttons["重置均衡器曲线"];reveal(reset);reset.tap();reveal(value);XCTAssertEqual(value.label,"0.0 dB")
-    reveal(curve);let flatCurve=[31,62,125,250,500,1000,2000,4000,8000,16000].map{"\($0) Hz 0.0 dB"}.joined(separator:"，");XCTAssertEqual(curve.value as? String,flatCurve)
-    reveal(flat);XCTAssertTrue(flat.isSelected);XCTAssertEqual(enabled.value as? String,"1","Reset preserves enabled choice")
+    reveal(preset);waitSelected(preset,true,"Disabled EQ still identifies its actual configured preset")
+    reveal(enabled);enabled.tap();waitValue(enabled,"1")
+    let reset=app.buttons["重置均衡器曲线"];reveal(reset);reset.tap();reveal(value);waitLabel(value,"0.0 dB")
+    reveal(curve);let flatCurve=[31,62,125,250,500,1000,2000,4000,8000,16000].map{"\($0) Hz 0.0 dB"}.joined(separator:"，");waitValue(curve,flatCurve)
+    reveal(flat);waitSelected(flat,true);XCTAssertEqual(enabled.value as? String,"1","Reset preserves enabled choice")
     let resetImage=XCTAttachment(screenshot:app.screenshot());resetImage.name="EQ actual flat selection after independent zero and reset";resetImage.lifetime = .keepAlways;add(resetImage)
-    reveal(preset);preset.tap()
-    app.buttons["删除预设Nexus EQ Test"].tap();XCTAssertFalse(preset.exists)
-    XCTAssertTrue(empty.exists)
-    reveal(slider);XCTAssertEqual(value.label,savedValue)
+    reveal(preset);preset.tap();waitSelected(preset,true)
+    app.buttons["删除预设Nexus EQ Test"].tap();XCTAssertTrue(waitForGone(preset,timeout:5))
+    XCTAssertTrue(empty.waitForExistence(timeout:5))
+    reveal(slider);waitLabel(value,savedValue)
     reveal(curve);XCTAssertEqual(curve.value as? String,savedCurve,"Every persisted EQ band must match after restart and preset restore")
-    reveal(flat);flat.tap();reveal(value);XCTAssertEqual(value.label,"0.0 dB");reveal(enabled);enabled.tap();XCTAssertEqual(enabled.value as? String,"0")
+    reveal(flat);flat.tap();waitSelected(flat,true);reveal(value);waitLabel(value,"0.0 dB");reveal(enabled);enabled.tap();waitValue(enabled,"0")
     openSettings(app,page:"playback")
     viewportID="settings-viewport-playback"
     let timer=app.buttons["15分钟"];reveal(timer);timer.tap()
-    XCTAssertTrue(app.staticTexts["sleep-status"].label.contains("剩余"))
-    let cancel=app.buttons["取消睡眠定时"];reveal(cancel);cancel.tap();XCTAssertEqual(app.staticTexts["sleep-status"].label,"未开启")
+    let sleepStatus=app.staticTexts["sleep-status"]
+    XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate{_,_ in sleepStatus.exists && sleepStatus.label.contains("剩余")},object:nil)],timeout:5),.completed)
+    let cancel=app.buttons["取消睡眠定时"];reveal(cancel);cancel.tap();waitLabel(sleepStatus,"未开启")
   }
   func testSleepCustomWheelsPreserveActiveTimer() throws {
     let app=XCUIApplication();app.launch()
@@ -8163,7 +8272,7 @@ final class SourceSettingsTests: XCTestCase {
     XCTAssertTrue(flat.isHittable)
     XCTAssertEqual(flat.frame.minX,bass.frame.minX,accuracy:1,"Accessibility type sizes must stack preset cards")
     XCTAssertGreaterThan(bass.frame.minY,flat.frame.maxY)
-    flat.tap();XCTAssertTrue(flat.isSelected)
+    flat.tap();XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate{_,_ in flat.isSelected},object:nil)],timeout:5),.completed)
     let image=XCTAttachment(screenshot:app.screenshot());image.name="EQ single column at accessibility XXXL";image.lifetime = .keepAlways;add(image)
   }
   func testTapeCoverPersistenceAndMainCoverScope() throws {
@@ -8197,62 +8306,36 @@ final class SourceSettingsTests: XCTestCase {
     let ordinaryPlayer=app.buttons["打开播放页"].firstMatch;XCTAssertTrue(ordinaryPlayer.waitForExistence(timeout:10));ordinaryPlayer.tap()
     let classicArtwork=app.descendants(matching:.any).matching(identifier:"classic-artwork").firstMatch
     XCTAssertTrue(classicArtwork.waitForExistence(timeout:10))
-    XCTAssertTrue(classicArtwork.descendants(matching:.any).matching(identifier:"cover-image-image").firstMatch.waitForExistence(timeout:20),"The Navidrome fixture must render a real raster cover before applying the tape shell")
+    XCTAssertTrue(classicArtwork.descendants(matching:.any).matching(identifier:"cover-image-image").firstMatch.waitForExistence(timeout:20),"The Navidrome fixture must render a clean loaded raster cover")
+    XCTAssertFalse(app.descendants(matching:.any).matching(identifier:"player-tape-cover").firstMatch.exists,"Standard player layouts must not render a cassette tape overlay")
     app.buttons["暂停"].firstMatch.tap();app.buttons["收起播放页"].firstMatch.tap()
-    func reach(_ element:XCUIElement,in viewport:XCUIElement){
-      for _ in 0..<24 {
-        if element.isHittable{return}
-        let above=element.exists && element.frame.midY<viewport.frame.midY
-        viewport.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.25:0.75)).press(forDuration:0.05,thenDragTo:viewport.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.75:0.25)))
-      }
-      XCTAssertTrue(element.isHittable,"Tape style control must remain reachable")
-    }
-    func openPlayer()->XCUIElement{
-      let button=app.buttons["打开播放页"].firstMatch
-      XCTAssertTrue(button.waitForExistence(timeout:10));button.tap()
-      let shell=app.descendants(matching:.any).matching(identifier:"player-tape-cover").firstMatch
-      XCTAssertTrue(shell.waitForExistence(timeout:10),"Enabled tape style must render on the main player cover")
-      XCTAssertTrue(shell.descendants(matching:.any).matching(identifier:"cover-image").firstMatch.exists,"The tape shell must retain the cover loader")
-      XCTAssertTrue(shell.descendants(matching:.any).matching(identifier:"cover-image-image").firstMatch.waitForExistence(timeout:20),"The tape shell must retain an actually loaded raster cover")
-      return shell
-    }
+    // Items 3 & 8 removed the legacy cassette tape cover option; Appearance settings must not expose it.
+    openSettings(app,page:"appearance")
+    let viewport=app.descendants(matching:.any).matching(identifier:"settings-viewport-appearance").firstMatch
+    XCTAssertTrue(viewport.waitForExistence(timeout:10))
+    XCTAssertFalse(app.switches["appearance-tape-style"].exists,"Legacy tape style toggle must remain removed from Appearance settings")
+    app.buttons["settings-back"].tap()
     func selectSkin(_ identifier:String,_ name:String){
       app.buttons["更多播放控制"].firstMatch.tap()
       let styles=app.buttons["播放界面样式"].firstMatch;XCTAssertTrue(styles.waitForExistence(timeout:5));styles.tap()
       let skin=app.descendants(matching:.any).matching(identifier:identifier).firstMatch
       for _ in 0..<8 {if skin.isHittable{break};app.swipeUp()}
       XCTAssertTrue(skin.isHittable,"Playback skin must remain reachable: \(identifier)");skin.tap()
-      let shell=app.descendants(matching:.any).matching(identifier:"player-tape-cover").firstMatch
-      XCTAssertTrue(shell.waitForExistence(timeout:10),"Tape shell must render on \(name)")
-      XCTAssertTrue(shell.descendants(matching:.any).matching(identifier:"cover-image-image").firstMatch.waitForExistence(timeout:10),"Tape shell must retain the loaded raster on \(name)")
-      let screenshot=XCTAttachment(screenshot:XCUIScreen.main.screenshot());screenshot.name="Tape cover with loaded raster on \(name)";screenshot.lifetime = .keepAlways;add(screenshot)
+      XCTAssertTrue(app.descendants(matching:.any).matching(identifier:"cover-image-image").firstMatch.waitForExistence(timeout:10),"Clean loaded raster artwork must render on \(name)")
+      XCTAssertFalse(app.descendants(matching:.any).matching(identifier:"player-tape-cover").firstMatch.exists,"Cassette overlay must remain absent on \(name)")
+      let screenshot=XCTAttachment(screenshot:XCUIScreen.main.screenshot());screenshot.name="Clean loaded raster cover on \(name)";screenshot.lifetime = .keepAlways;add(screenshot)
     }
-    openSettings(app,page:"appearance")
-    let toggle=app.switches["appearance-tape-style"],viewport=app.descendants(matching:.any).matching(identifier:"settings-viewport-appearance").firstMatch
-    XCTAssertTrue(viewport.waitForExistence(timeout:10));reach(toggle,in:viewport)
-    if toggle.value as? String != "1"{toggle.tap()}
-    XCTAssertEqual(toggle.value as? String,"1")
-    app.buttons["settings-back"].tap()
-    _=openPlayer()
-    let on=XCTAttachment(screenshot:XCUIScreen.main.screenshot());on.name="Tape cover with loaded raster on classic player";on.lifetime = .keepAlways;add(on)
+    let openBtn=app.buttons["打开播放页"].firstMatch
+    XCTAssertTrue(openBtn.waitForExistence(timeout:10));openBtn.tap()
+    XCTAssertTrue(app.descendants(matching:.any).matching(identifier:"cover-image-image").firstMatch.waitForExistence(timeout:20))
     for (identifier,name) in [("play-skin-immersive","immersive"),("play-skin-wave","wave"),("play-skin-am","AM"),("play-skin-am2","AM2")]{selectSkin(identifier,name)}
     selectSkin("play-skin-classic","classic restored")
     app.buttons["收起播放页"].firstMatch.tap()
     XCTAssertFalse(app.descendants(matching:.any).matching(identifier:"player-tape-cover").firstMatch.exists,"The mini player must keep its ordinary compact cover")
     app.terminate();app.launch()
-    _=openPlayer()
-    let restored=XCTAttachment(screenshot:XCUIScreen.main.screenshot());restored.name="Tape cover persisted after restart";restored.lifetime = .keepAlways;add(restored)
-    app.buttons["收起播放页"].firstMatch.tap()
-    openSettings(app,page:"appearance")
-    let restoredToggle=app.switches["appearance-tape-style"],restoredViewport=app.descendants(matching:.any).matching(identifier:"settings-viewport-appearance").firstMatch
-    XCTAssertTrue(restoredViewport.waitForExistence(timeout:10));reach(restoredToggle,in:restoredViewport)
-    XCTAssertEqual(restoredToggle.value as? String,"1")
-    restoredToggle.tap();XCTAssertEqual(restoredToggle.value as? String,"0")
-    app.buttons["settings-back"].tap()
-    let button=app.buttons["打开播放页"].firstMatch
-    XCTAssertTrue(button.waitForExistence(timeout:10));button.tap()
-    XCTAssertTrue(waitForGone(app.descendants(matching:.any).matching(identifier:"player-tape-cover").firstMatch,timeout:5),"Disabling the option must return to the ordinary main cover")
-    let off=XCTAttachment(screenshot:XCUIScreen.main.screenshot());off.name="Tape cover disabled returns ordinary cover";off.lifetime = .keepAlways;add(off)
+    XCTAssertTrue(openBtn.waitForExistence(timeout:10));openBtn.tap()
+    XCTAssertTrue(app.descendants(matching:.any).matching(identifier:"cover-image-image").firstMatch.waitForExistence(timeout:20),"Clean raster cover must persist after restart")
+    XCTAssertFalse(app.descendants(matching:.any).matching(identifier:"player-tape-cover").firstMatch.exists)
     app.buttons["收起播放页"].firstMatch.tap()
     if createdFixtureAccount {
       openNavidromeSources(app)

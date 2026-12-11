@@ -84,7 +84,7 @@ export function VinylPlayer({services,track,favoriteTrack,lyricTrack,font,onMore
           <Lyrics services={services} track={lyricTrack} font={font} presentation="classicFull" chrome={false}/>
         </View>
       </>:<>
-        <Pressable testID="vinyl-artwork-toggle" accessibilityRole="button" accessibilityLabel="点击黑胶唱片切换歌词视图" onPress={()=>setInlineLyrics(true)} style={{alignSelf:'center'}}>
+        <Pressable testID="vinyl-artwork-toggle" accessible={false} onPress={()=>setInlineLyrics(true)} style={{alignSelf:'center'}}>
           <Vinyl services={services} track={track} playing={state.phase==='ready'&&playing&&!state.buffering} width={deck}/>
         </Pressable>
         <View style={styles.titleRow}>

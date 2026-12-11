@@ -74,6 +74,7 @@ export function AM2Player({services,track,favoriteTrack,lyricTrack,font,identity
       <ClickableArtistLine track={track} onArtistPress={onArtistPress} textStyle={{fontSize:13,color:'rgba(255,255,255,0.66)'}}/>
     </View>
     {!settings&&view.content==='lyrics'&&<Pressable testID="am2-expand-lyrics" accessibilityRole="button" accessibilityLabel={view.fullscreen?'还原歌词区域':'展开歌词区域'} onPress={()=>model.toggleFullscreen()} style={{paddingHorizontal:10,minHeight:34,borderRadius:17,backgroundColor:'rgba(255,255,255,0.14)',alignItems:'center',justifyContent:'center'}}><Text style={{color:'#FFFFFF',fontSize:12,fontWeight:'600'}}>{view.fullscreen?'还原歌词区域':'展开歌词区域'}</Text></Pressable>}
+    {!settings&&view.content==='lyrics'&&onLyricSource&&circle('language-outline','选择歌词来源',onLyricSource)}
     {circle(favorite?'heart':'heart-outline','收藏歌曲',()=>{void services.songFavorites.toggle(favoriteTrack).catch(()=>setError('收藏未保存，之前的数据保留。'));},favorite?'已收藏':'未收藏')}
     {circle('ellipsis-horizontal','更多播放控制',onMore)}
   </View>;

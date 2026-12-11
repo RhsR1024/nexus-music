@@ -144,7 +144,7 @@ export function ModernPlayer({services,track,favoriteTrack,lyricTrack,font,layou
           <Lyrics services={services} track={lyricTrack} font={font} presentation="am" chrome={false}/>
         </View>
       </>:<>
-        <Pressable {...swipeHandlers} testID="player-artwork-viewport" accessibilityRole="button" accessibilityLabel="点击封面切换全屏歌词" collapsable={false} onPress={()=>{if(!didSwipe.current)setInlineLyrics(true);}} style={{width:coverSide,height:coverSide,alignSelf:'center',borderRadius:16,overflow:'hidden',shadowColor:'#000000',shadowOpacity:0.32,shadowRadius:20,shadowOffset:{width:0,height:10}}}>
+        <Pressable {...swipeHandlers} testID="player-artwork-viewport" accessible={false} collapsable={false} onPress={()=>{if(!didSwipe.current)setInlineLyrics(true);}} style={{width:coverSide,height:coverSide,alignSelf:'center',borderRadius:16,overflow:'hidden',shadowColor:'#000000',shadowOpacity:0.32,shadowRadius:20,shadowOffset:{width:0,height:10}}}>
           <View testID="player-artwork-square" collapsable={false}><Cover services={services} track={track} size={coverSide} radius={16}/></View>
         </Pressable>
         <View style={{flexDirection:'row',alignItems:'center',gap:10,marginTop:16}}>
@@ -154,7 +154,7 @@ export function ModernPlayer({services,track,favoriteTrack,lyricTrack,font,layou
           </View>
           {favoriteButton}{icon('ellipsis-horizontal','更多播放控制',onMore,23)}
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="展开完整歌词" onPress={()=>setInlineLyrics(true)} testID="player-lyric-viewport" collapsable={false} style={{flex:1,minHeight:96,overflow:'hidden',justifyContent:'center',marginVertical:4}}><Lyrics services={services} track={lyricTrack} font={font} visibleLines={5} presentation="immersive" chrome={false}/></Pressable>
+        <Pressable accessible={false} onPress={()=>setInlineLyrics(true)} testID="player-lyric-viewport" collapsable={false} style={{flex:1,minHeight:96,overflow:'hidden',justifyContent:'center',marginVertical:4}}><Lyrics services={services} track={lyricTrack} font={font} visibleLines={5} presentation="immersive" chrome={false}/></Pressable>
       </>}
       <View style={{gap:4}}>
         {!!status.text&&<Text accessibilityLiveRegion="polite" style={[styles.small,{textAlign:'center'}]}>{status.text}</Text>}
@@ -196,12 +196,12 @@ export function ModernPlayer({services,track,favoriteTrack,lyricTrack,font,layou
         <Lyrics services={services} track={lyricTrack} font={font} presentation="am" chrome={false}/>
       </View>
     </>:<>
-      <Pressable {...swipeHandlers} testID="player-artwork-viewport" accessibilityRole="button" accessibilityLabel="点击封面切换全屏歌词" collapsable={false} onPress={()=>{if(!didSwipe.current)setInlineLyrics(true);}} style={{width:waveSide,height:waveSide,alignSelf:'center',overflow:'hidden',borderRadius:waveRadius,shadowColor:'#000000',shadowOpacity:0.35,shadowRadius:22,shadowOffset:{width:0,height:10}}}><View testID="player-artwork-square" collapsable={false}><Cover services={services} track={track} size={waveSide} radius={waveRadius}/></View></Pressable>
+      <Pressable {...swipeHandlers} testID="player-artwork-viewport" accessible={false} collapsable={false} onPress={()=>{if(!didSwipe.current)setInlineLyrics(true);}} style={{width:waveSide,height:waveSide,alignSelf:'center',overflow:'hidden',borderRadius:waveRadius,shadowColor:'#000000',shadowOpacity:0.35,shadowRadius:22,shadowOffset:{width:0,height:10}}}><View testID="player-artwork-square" collapsable={false}><Cover services={services} track={track} size={waveSide} radius={waveRadius}/></View></Pressable>
       <View style={{alignItems:'center',gap:3,paddingHorizontal:8}}>
         <Text numberOfLines={1} style={{fontSize:21,fontWeight:'700',color:'#FFFFFF',letterSpacing:-0.2}}>{track.title}</Text>
         <ClickableArtistLine track={track} onArtistPress={onArtistPress} suffix={track.album?` · ${track.album}`:undefined} centered textStyle={styles.small}/>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="展开完整歌词" onPress={()=>setInlineLyrics(true)} testID="player-lyric-viewport" collapsable={false} style={{height:100,overflow:'hidden',justifyContent:'center'}}><Lyrics services={services} track={lyricTrack} font={font} visibleLines={3} presentation="wave" chrome={false}/></Pressable>
+      <Pressable accessible={false} onPress={()=>setInlineLyrics(true)} testID="player-lyric-viewport" collapsable={false} style={{height:100,overflow:'hidden',justifyContent:'center'}}><Lyrics services={services} track={lyricTrack} font={font} visibleLines={3} presentation="wave" chrome={false}/></Pressable>
     </>}
     <View style={{minHeight:19,justifyContent:'center'}}>{!!status.text&&<Text accessibilityLiveRegion="polite" style={[styles.small,{textAlign:'center'}]}>{status.text}</Text>}</View>
     <WaveTimeRow services={services} qualityLabel={qualityLabel} onQuality={onQuality}/>

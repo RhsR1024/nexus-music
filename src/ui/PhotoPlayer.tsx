@@ -45,7 +45,7 @@ export function PhotoPlayer({services,track,favoriteTrack,lyricTrack,font,visibl
     {/* Lower-half dark gradient scrim keeps left-aligned lyrics luminous & readable */}
     <LinearGradient testID="photo-bottom-scrim" pointerEvents="none" colors={['transparent','rgba(0,0,0,0.68)']} locations={[0,1]} style={{position:'absolute',left:-24,right:-24,bottom:-20,height:'50%'}}/>
     <View testID={columns?'photo-horizontal':'photo-vertical'} style={{flex:1,minHeight:0,flexDirection:columns?'row':'column',gap:10}}>
-      <Pressable testID="photo-artwork-region" accessibilityRole="button" accessibilityLabel="切换写真操作" onPress={()=>presentation.toggle()} style={{...(columns?{width:'42%'}:{height:fontScale>1.8?Math.min(110,topRegionHeight??110):topRegionHeight}),justifyContent:'flex-end'}}/>
+      <Pressable testID="photo-actions-toggle" accessibilityRole="button" accessibilityLabel="切换写真操作" onPress={()=>presentation.toggle()} style={{...(columns?{width:'42%'}:{height:fontScale>1.8?Math.min(110,topRegionHeight??110):topRegionHeight}),justifyContent:'flex-end'}}/>
       <View style={{flex:1,minHeight:0,gap:8}}>
         <View testID="photo-song-info" style={{flexDirection:'row',alignItems:'center',gap:6}}>
           <View style={{flex:1,minWidth:0,gap:2}}>
@@ -58,7 +58,7 @@ export function PhotoPlayer({services,track,favoriteTrack,lyricTrack,font,visibl
           {favoriteButton}{tool('ellipsis-horizontal','更多播放控制',onMore,23)}
         </View>
         {!!status.text&&<Text accessibilityLiveRegion="polite" style={{color:'rgba(255,255,255,0.82)',fontSize:13}}>{status.text}</Text>}
-        <Pressable testID="photo-lyric-viewport" collapsable={false} onPress={()=>presentation.toggle()} style={{flex:1,minHeight:0,overflow:'hidden'}}>
+        <Pressable testID="photo-lyric-viewport" accessible={false} collapsable={false} onPress={()=>presentation.toggle()} style={{flex:1,minHeight:0,overflow:'hidden'}}>
           <Lyrics services={services} track={lyricTrack} font={font} presentation="photo" chrome={columns}/>
         </Pressable>
       </View>

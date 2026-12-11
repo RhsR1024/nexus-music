@@ -66,8 +66,7 @@ export function AMPlayer({services,track,favoriteTrack,lyricTrack,font,controls,
   return <View testID="am-player" style={{flex:1,minHeight:0}}>
     {content==='cover'?<View style={{flex:1,minHeight:0,gap:0}}>
       <View testID={columns?'am-horizontal':'am-vertical'} style={{flex:1,minHeight:0,flexDirection:columns?'row':'column',gap:12}}>
-        <Pressable testID="am-body" collapsable={false}
-          accessibilityRole="button" accessibilityLabel="点击封面切换全屏歌词"
+        <Pressable testID="am-body" accessible={false} collapsable={false}
           onTouchStart={e=>{didSwipe.current=false;swipeStart.current={x:e.nativeEvent.pageX,y:e.nativeEvent.pageY};}}
           onTouchEnd={e=>{const s=swipeStart.current;swipeStart.current=null;if(!s)return;const dx=e.nativeEvent.pageX-s.x,dy=e.nativeEvent.pageY-s.y;if(Math.abs(dx)>56&&Math.abs(dx)>Math.abs(dy)*1.4){didSwipe.current=true;services.playback.next(dx<0?1:-1);}}}
           onPress={()=>{if(!didSwipe.current)setContent('lyrics');}}

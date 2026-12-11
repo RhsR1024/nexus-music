@@ -67,11 +67,11 @@ export function SourceSettings({catalog,health,preferences}:{catalog:SourceCatal
     finally{setBusy(false);}
   }
 
-  function batch(action:'enable'|'disable'|'delete',ids=selected){
+  function batch(action:'enable'|'disable'|'delete',ids=selected,announce=true){
     void perform(async()=>{
       const result=await catalog.batch(ids,action);
       setSelected(current=>current.filter(id=>!result.succeeded.includes(id)));
-      if(ids.length>1){
+      if(announce||ids.length>1){
         setMessage(`完成 ${result.succeeded.length} 项${result.failed.length?`，失败 ${result.failed.length} 项已保留勾选`:''}`);
       }
     });
@@ -248,9 +248,9 @@ export function SourceSettings({catalog,health,preferences}:{catalog:SourceCatal
       <Ionicons name="chevron-forward" size={15} color={s.subtle}/>
     </Pressable>}
 
-    {batchMode&&!!sources.length&&<View style={styles.batchBar}>
+    {(batchMode||selected.length>0)&&!!sources.length&&<View style={styles.batchBar}>
       <Pressable accessibilityRole="button" disabled={busy} onPress={()=>setSelected(selected.length===sources.length?[]:sources.map(item=>item.id))} style={[styles.compactChip,busy&&styles.disabled]}><Text style={styles.compactChipText}>{selected.length===sources.length?'取消全选':'全选'}</Text></Pressable>
-      <Pressable accessibilityRole="button" disabled={busy||!selected.length} onPress={()=>batch('enable')} style={[styles.compactChip,(busy||!selected.length)&&styles.disabled]}><Text style={styles.compactChipText}>启用 ({selected.length})</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="启用" disabled={busy||!selected.length} onPress={()=>batch('enable')} style={[styles.compactChip,(busy||!selected.length)&&styles.disabled]}><Text style={styles.compactChipText}>{selected.length>1?`启用 (${selected.length})`:'启用'}</Text></Pressable>
       <Pressable accessibilityRole="button" disabled={busy||!selected.length} onPress={()=>batch('disable')} style={[styles.compactChip,(busy||!selected.length)&&styles.disabled]}><Text style={styles.compactChipText}>停用</Text></Pressable>
       <Pressable accessibilityRole="button" disabled={busy||!selected.length} onPress={()=>Alert.alert('删除所选音源？','仅删除音源配置，歌曲和歌单保留。',[{text:'取消',style:'cancel'},{text:'删除',style:'destructive',onPress:()=>batch('delete')}])} style={[styles.compactChip,{backgroundColor:updateBadgeBg,borderColor:'transparent'},(busy||!selected.length)&&styles.disabled]}><Text style={[styles.compactChipText,{color:updateAlertColor}]}>删除</Text></Pressable>
     </View>}
@@ -274,28 +274,37 @@ export function SourceSettings({catalog,health,preferences}:{catalog:SourceCatal
           {index>0&&<View accessible={false} style={styles.rowDivider}/>}
           <View testID={`source-row-${source.id}`} style={styles.sourceRow}>
             <Pressable
-              accessibilityRole={batchMode?'checkbox':'button'}
-              accessibilityLabel={batchMode?`选择音源：${source.displayName}`:`${source.enabled?'停用':'启用'}音源：${source.displayName}`}
-              accessibilityState={batchMode?{checked,disabled:busy}:{selected:source.enabled,disabled:busy}}
+              accessibilityRole="checkbox"
+              accessibilityLabel={`选择音源：${source.displayName}`}
+              accessibilityState={{checked,disabled:busy}}
+              disabled={busy}
+              onPress={()=>{
+                setSelected(current=>current.includes(source.id)?current.filter(id=>id!==source.id):[...current,source.id]);
+              }}
+              style={{width:32,height:36,alignItems:'center',justifyContent:'center'}}
+            >
+              <Ionicons
+                name={checked?'checkbox':batchMode?'square-outline':'document-text-outline'}
+                size={21}
+                color={checked?s.accent:batchMode?s.subtle:(source.enabled?s.accent:s.muted)}
+              />
+              {showUpdate&&<View testID={`source-update-dot-${source.id}`} style={{position:'absolute',top:3,right:2,width:8,height:8,borderRadius:4,backgroundColor:updateAlertColor,borderWidth:1.5,borderColor:s.card}}/>}
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${source.enabled?'停用':'启用'}音源：${source.displayName}`}
+              accessibilityState={{selected:source.enabled,disabled:busy}}
               disabled={busy}
               onPress={()=>{
                 if(batchMode){
                   setSelected(current=>current.includes(source.id)?current.filter(id=>id!==source.id):[...current,source.id]);
                 }else{
-                  batch(source.enabled?'disable':'enable',[source.id]);
+                  batch(source.enabled?'disable':'enable',[source.id],false);
                 }
               }}
               style={styles.sourceMain}
             >
-              <View style={{width:28,height:28,alignItems:'center',justifyContent:'center'}}>
-                <Ionicons
-                  name={batchMode?(checked?'checkbox':'square-outline'):'document-text-outline'}
-                  size={21}
-                  color={batchMode?(checked?s.accent:s.subtle):(source.enabled?s.accent:s.muted)}
-                />
-                {showUpdate&&<View testID={`source-update-dot-${source.id}`} style={{position:'absolute',top:1,right:1,width:8,height:8,borderRadius:4,backgroundColor:updateAlertColor,borderWidth:1.5,borderColor:s.card}}/>}
-              </View>
-
               <View style={{flex:1,minWidth:0,gap:2}}>
                 <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
                   <Text numberOfLines={1} style={[styles.name,source.enabled&&{color:s.ink}]}>{source.displayName}</Text>
@@ -310,10 +319,11 @@ export function SourceSettings({catalog,health,preferences}:{catalog:SourceCatal
 
             <View style={styles.rowActions}>
               {initializing?<ActivityIndicator size="small" color={s.accent} style={{width:28}}/>
-                :ready?<Pressable testID={`source-toggle-${source.id}`} accessibilityRole="button" accessibilityLabel={`停用音源：${source.displayName}`} disabled={busy} onPress={()=>batch('disable',[source.id])} style={styles.iconBtn}>
-                  <Ionicons name="checkmark" size={20} color={s.accent}/>
-                </Pressable>
-                :failed?<Pressable testID={`source-toggle-${source.id}`} accessibilityRole="button" accessibilityLabel={`重试音源：${source.displayName}`} disabled={busy} onPress={()=>batch('enable',[source.id])} style={styles.iconBtn}>
+                :ready?<View testID={`source-toggle-${source.id}`} style={{flexDirection:'row',alignItems:'center',gap:2,paddingHorizontal:4}}>
+                  <Text style={{color:s.accent,fontSize:11,fontWeight:'600'}}>已启用</Text>
+                  <Ionicons name="checkmark" size={18} color={s.accent}/>
+                </View>
+                :failed?<Pressable testID={`source-toggle-${source.id}`} accessibilityRole="button" accessibilityLabel={`重试音源：${source.displayName}`} disabled={busy} onPress={()=>batch('enable',[source.id],false)} style={styles.iconBtn}>
                   <Ionicons name="alert-circle-outline" size={19} color={updateAlertColor}/>
                 </Pressable>
                 :<View testID={`source-toggle-${source.id}`} style={{width:6}}/>}
