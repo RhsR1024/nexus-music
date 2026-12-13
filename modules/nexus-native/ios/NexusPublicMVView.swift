@@ -466,6 +466,8 @@ final class NexusRadioGlobeView: ExpoView, WKScriptMessageHandler, WKNavigationD
   required init(appContext: AppContext? = nil) {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
+    config.allowsInlineMediaPlayback = false
+    config.mediaTypesRequiringUserActionForPlayback = .all
     let ucc = WKUserContentController()
     config.userContentController = ucc
     web = WKWebView(frame: .zero, configuration: config)
@@ -562,6 +564,8 @@ final class NexusLocalCanvasView: ExpoView, WKScriptMessageHandler, WKNavigation
   required init(appContext: AppContext? = nil) {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
+    config.allowsInlineMediaPlayback = false
+    config.mediaTypesRequiringUserActionForPlayback = .all
     let ucc = WKUserContentController()
     config.userContentController = ucc
     web = WKWebView(frame: .zero, configuration: config)

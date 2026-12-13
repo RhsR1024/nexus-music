@@ -15,7 +15,7 @@ import {PlaylistPicker} from './PlaylistPicker.tsx';
 import {PlatformPlaylistUpdate,type PlatformPlaylistOperation} from './PlatformPlaylistUpdate.tsx';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {surfaceTokens,typography} from './tokens.ts';
+import {favoriteHeartColor,surfaceTokens,typography} from './tokens.ts';
 import {downloadableTrack,type DownloadSubmission} from '../app/downloadSubmission.ts';
 import {DownloadSubmissionView} from './DownloadSubmission.tsx';
 import {DownloadQualityChoice} from './DownloadQualityChoice.tsx';
@@ -143,9 +143,9 @@ export function TrackActions({services,track,onClose,prefix,extras=false,additio
     catch{if(owns(owner,epoch))setError('操作未保存，原数据保留；请重试');}
     finally{if(owns(owner,epoch))setBusy(false);}
   }
-  const tile=(label:string,shortLabel:string,icon:React.ComponentProps<typeof Ionicons>['name'],run:()=>void,id=label)=>(
+  const tile=(label:string,shortLabel:string,icon:React.ComponentProps<typeof Ionicons>['name'],run:()=>void,id=label,iconColor?:string)=>(
     <Pressable key={id} testID={`${prefix}-action-${id}`} accessibilityRole="button" accessibilityLabel={label} disabled={busy||sharing} onPress={run} style={[styles.tileButton,{opacity:busy||sharing?.5:1}]}>
-      <View style={[styles.tileCircle,{backgroundColor:s.accentSoft}]}><Ionicons name={icon} size={22} color={s.accent}/></View>
+      <View style={[styles.tileCircle,{backgroundColor:s.accentSoft}]}><Ionicons name={icon} size={22} color={iconColor??s.accent}/></View>
       <Text numberOfLines={1} style={{color:s.ink,fontSize:12,fontWeight:'500'}}>{shortLabel}</Text>
     </Pressable>
   );
@@ -182,7 +182,7 @@ export function TrackActions({services,track,onClose,prefix,extras=false,additio
         <View style={[styles.tilesCard,{backgroundColor:s.card,borderWidth:1,borderColor:s.cardBorder}]}>
           {tile('下一首','下一首','play-skip-forward',()=>{services.addToQueue(track,true);close();})}
           {tile('加入队列','加入队列','list',()=>{services.addToQueue(track);close();})}
-          {tile(favorite?'取消本地收藏':'本地收藏',favorite?'已收藏':'收藏',favorite?'heart':'heart-outline',()=>{void saveFavorite();})}
+          {tile(favorite?'取消本地收藏':'本地收藏',favorite?'已收藏':'收藏',favorite?'heart':'heart-outline',()=>{void saveFavorite();},undefined,favorite?favoriteHeartColor:undefined)}
           {canDownload?tile('下载','下载','download-outline',()=>{void download();}):tile('分享歌曲','分享','share-outline',()=>{setError('');void share();})}
         </View>
         <Text style={[styles.section,{color:s.muted}]}>歌曲与歌单</Text>

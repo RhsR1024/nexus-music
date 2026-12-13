@@ -17,6 +17,7 @@ import { PlaybackProgress } from './PlaybackProgress.tsx';
 import { SkipGlyph } from './SkipGlyph.tsx';
 import { SliderControl } from './SliderControl.tsx';
 import { Text } from './Typography.tsx';
+import { favoriteHeartColor } from './tokens.ts';
 
 const NativeLocalCanvas = requireNativeView<
   ViewProps & {
@@ -687,10 +688,11 @@ export function Groove2Player({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={isFav ? '取消收藏' : '收藏歌曲'}
+            accessibilityValue={{ text: isFav ? '已收藏' : '未收藏' }}
             onPress={() => { void services.songFavorites.toggle(favoriteTrack).catch(() => Alert.alert('收藏未保存')); }}
             style={{ width: 46, height: 46, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={23} color={isFav ? '#FF6B78' : '#ECE8E2'} />
+            <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={23} color={isFav ? favoriteHeartColor : '#ECE8E2'} />
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="上一首" onPress={() => services.playback.next(-1)} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
             <SkipGlyph direction="back" width={20} height={26} gap={3.5} color="#FFFFFF" />

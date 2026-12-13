@@ -12,6 +12,7 @@ import {Lyrics} from './Lyrics.tsx';
 import {QueuePanel} from './QueueView.tsx';
 import {CommentsModal} from './CommentsModal.tsx';
 import {Text} from './Typography.tsx';
+import {favoriteHeartColor} from './tokens.ts';
 
 function AM2VolumeBar({value,onChange}:{value:number;onChange:(next:number)=>void}){
   const width=useRef(1),[preview,setPreview]=useState<number|null>(null),pending=useRef<number|null>(null);
@@ -52,7 +53,7 @@ export function AM2Player({services,track,favoriteTrack,lyricTrack,font,identity
   const adjustDelay=(delta:number)=>{void services.preferences.adjustAm2Delay(delta).then(()=>setError('')).catch(()=>setError('设置未保存，之前的设置保留。'));};
   const favorite=services.songFavorites.isFavorite(favoriteTrack);
   const button=(title:string,action:()=>void,id?:string)=><Pressable testID={id} accessibilityRole="button" onPress={action} style={{minHeight:42,paddingHorizontal:12,borderRadius:12,backgroundColor:'rgba(255,255,255,0.12)',justifyContent:'center'}}><Text style={{color:'#FFFFFF',fontSize:14}}>{title}</Text></Pressable>;
-  const circle=(name:React.ComponentProps<typeof Ionicons>['name'],label:string,action:()=>void,value?:string)=><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={value?{text:value}:undefined} onPress={action} style={{width:34,height:34,borderRadius:17,backgroundColor:'rgba(255,255,255,0.12)',alignItems:'center',justifyContent:'center'}}><Ionicons name={name} color="#FFFFFF" size={19}/></Pressable>;
+  const circle=(name:React.ComponentProps<typeof Ionicons>['name'],label:string,action:()=>void,value?:string,color='#FFFFFF')=><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={value?{text:value}:undefined} onPress={action} style={{width:34,height:34,borderRadius:17,backgroundColor:'rgba(255,255,255,0.12)',alignItems:'center',justifyContent:'center'}}><Ionicons name={name} color={color} size={19}/></Pressable>;
   const content=view.content==='queue'?<QueuePanel services={services} tone="dark"/>:view.content==='comments'?<CommentsModal services={services} track={favoriteTrack} embedded tone="dark" onClose={()=>model.select('cover')}/>:view.content==='lyrics'?<Lyrics services={services} track={lyricTrack} font={font} presentation="am2" chrome={columns}/>:null;
   const coverSide=Math.max(100,Math.min(columns?Math.min((width-96)*.34,126):width-56,height*(columns?.31:fontScale>1.4?.26:.39),356));
   const coverRadius=Math.min(18,preferences.coverRadius);
@@ -65,7 +66,7 @@ export function AM2Player({services,track,favoriteTrack,lyricTrack,font,identity
       <Text numberOfLines={1} style={{fontSize:columns?17:23,fontWeight:'700',color:'#FFFFFF',letterSpacing:-0.2}}>{track.title}</Text>
       <ClickableArtistLine track={track} onArtistPress={onArtistPress} suffix={track.album?` — ${track.album}`:undefined} textStyle={{fontSize:columns?13:16,color:'rgba(255,255,255,0.68)'}}/>
     </View>
-    {circle(favorite?'heart':'heart-outline','收藏歌曲',()=>{void services.songFavorites.toggle(favoriteTrack).catch(()=>setError('收藏未保存，之前的数据保留。'));},favorite?'已收藏':'未收藏')}
+    {circle(favorite?'heart':'heart-outline','收藏歌曲',()=>{void services.songFavorites.toggle(favoriteTrack).catch(()=>setError('收藏未保存，之前的数据保留。'));},favorite?'已收藏':'未收藏',favorite?favoriteHeartColor:'#FFFFFF')}
     {circle('ellipsis-horizontal','更多播放控制',onMore)}
   </View>;
   const compactHeader=<View style={{flexDirection:'row',alignItems:'center',gap:12,paddingLeft:2,marginTop:Math.max(insets.top+10,56)}}>
@@ -76,7 +77,7 @@ export function AM2Player({services,track,favoriteTrack,lyricTrack,font,identity
     </View>
     {!settings&&view.content==='lyrics'&&<Pressable testID="am2-expand-lyrics" accessibilityRole="button" accessibilityLabel={view.fullscreen?'还原歌词区域':'展开歌词区域'} onPress={()=>model.toggleFullscreen()} style={{paddingHorizontal:10,minHeight:34,borderRadius:17,backgroundColor:'rgba(255,255,255,0.14)',alignItems:'center',justifyContent:'center'}}><Text style={{color:'#FFFFFF',fontSize:12,fontWeight:'600'}}>{view.fullscreen?'还原歌词区域':'展开歌词区域'}</Text></Pressable>}
     {!settings&&view.content==='lyrics'&&onLyricSource&&circle('language-outline','选择歌词来源',onLyricSource)}
-    {circle(favorite?'heart':'heart-outline','收藏歌曲',()=>{void services.songFavorites.toggle(favoriteTrack).catch(()=>setError('收藏未保存，之前的数据保留。'));},favorite?'已收藏':'未收藏')}
+    {circle(favorite?'heart':'heart-outline','收藏歌曲',()=>{void services.songFavorites.toggle(favoriteTrack).catch(()=>setError('收藏未保存，之前的数据保留。'));},favorite?'已收藏':'未收藏',favorite?favoriteHeartColor:'#FFFFFF')}
     {circle('ellipsis-horizontal','更多播放控制',onMore)}
   </View>;
   const tool=(glyph:(color:string)=>ReactNode,label:string,action:()=>void,id:string,selected:boolean)=>(

@@ -14,6 +14,7 @@ import {PlaybackProgress} from './PlaybackProgress.tsx';
 import {SkipGlyph} from './SkipGlyph.tsx';
 import {Text} from './Typography.tsx';
 import {useStablePlaybackStatus} from './usePlaybackStatus.ts';
+import {favoriteHeartColor} from './tokens.ts';
 
 export function PhotoPlayer({services,track,favoriteTrack,lyricTrack,font,visible,onMore,onStyle,onQueue,onArtistPress,onNotify}:{services:Services;track:Track;favoriteTrack:Track;lyricTrack:Track;font?:string;visible:boolean;onMore:()=>void;onStyle:()=>void;onQueue?:()=>void;onArtistPress?:(artist:TrackArtistRef)=>void;onNotify?:(msg:string)=>void}){
   const {width,height,fontScale}=useWindowDimensions(),insets=useSafeAreaInsets(),columns=width>height&&width>=600&&fontScale<1.8;
@@ -35,8 +36,8 @@ export function PhotoPlayer({services,track,favoriteTrack,lyricTrack,font,visibl
     const animation=Animated.parallel([Animated.timing(opacity,{toValue:1,duration:140,useNativeDriver:true,isInteraction:false}),Animated.timing(scale,{toValue:1,duration:160,useNativeDriver:true,isInteraction:false})]);animation.start();return()=>animation.stop();
   },[shown,reduce,opacity,scale]);
   const favorite=services.songFavorites.isFavorite(favoriteTrack);
-  const tool=(name:React.ComponentProps<typeof Ionicons>['name'],label:string,action:()=>void,size=23,id?:string,value?:string)=><Pressable testID={id} accessibilityRole="button" accessibilityLabel={label} accessibilityValue={value?{text:value}:undefined} onPress={()=>{presentation.interact();action();}} style={{minWidth:42,minHeight:42,alignItems:'center',justifyContent:'center'}}><Ionicons name={name} size={size} color="#FFFFFF"/></Pressable>;
-  const favoriteButton=tool(favorite?'heart':'heart-outline','收藏歌曲',()=>{void services.songFavorites.toggle(favoriteTrack).catch(()=>Alert.alert('收藏未保存','已有数据保留，请重试。'));},23,undefined,favorite?'已收藏':'未收藏');
+  const tool=(name:React.ComponentProps<typeof Ionicons>['name'],label:string,action:()=>void,size=23,id?:string,value?:string,color='#FFFFFF')=><Pressable testID={id} accessibilityRole="button" accessibilityLabel={label} accessibilityValue={value?{text:value}:undefined} onPress={()=>{presentation.interact();action();}} style={{minWidth:42,minHeight:42,alignItems:'center',justifyContent:'center'}}><Ionicons name={name} size={size} color={color}/></Pressable>;
+  const favoriteButton=tool(favorite?'heart':'heart-outline','收藏歌曲',()=>{void services.songFavorites.toggle(favoriteTrack).catch(()=>Alert.alert('收藏未保存','已有数据保留，请重试。'));},23,undefined,favorite?'已收藏':'未收藏',favorite?favoriteHeartColor:'#FFFFFF');
   const togglePlay=()=>{presentation.interact();if(state.intent==='playing')controller.pause();else void controller.play();};
   // Align song info cleanly along the lower edge of the crisp upper-half portrait/cover.
   const photoHeroHeight=Math.max(260,Math.min(Math.round(width*1.08),Math.round(height*0.54)));

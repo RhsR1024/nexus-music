@@ -31,6 +31,7 @@ import {PlayModeButton} from './PlayModeButton.tsx';
 import {QualityPill,qualityBadgeText} from './QualityPickerSheet.tsx';
 import {useStablePlaybackStatus} from './usePlaybackStatus.ts';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {favoriteHeartColor} from './tokens.ts';
 const PhotoMask=requireNativeView<ViewProps>('NexusNative','PhotoMask');
 const clock=(seconds:number)=>`${Math.floor(Math.max(0,seconds)/60)}:${String(Math.floor(Math.max(0,seconds)%60)).padStart(2,'0')}`;
 
@@ -91,7 +92,7 @@ export function ModernPlayer({services,track,favoriteTrack,lyricTrack,font,layou
   const icon=(name:React.ComponentProps<typeof Ionicons>['name'],label:string,action:()=>void,size=24)=><Pressable accessibilityRole="button" accessibilityLabel={label} onPress={action} style={{minWidth:46,minHeight:46,alignItems:'center',justifyContent:'center'}}><Ionicons name={name} size={size} color="#FFFFFF"/></Pressable>;
   const isFavorite=services.songFavorites.isFavorite(favoriteTrack);
   const toggleFavorite=()=>{void services.songFavorites.toggle(favoriteTrack).catch(()=>Alert.alert('收藏未保存','已有数据保留，请重试。'));};
-  const favoriteButton=<Pressable accessibilityRole="button" accessibilityLabel="收藏歌曲" accessibilityValue={{text:isFavorite?'已收藏':'未收藏'}} onPress={toggleFavorite} style={{minWidth:46,minHeight:46,alignItems:'center',justifyContent:'center'}}><Ionicons name={isFavorite?'heart':'heart-outline'} size={24} color="#FFFFFF"/></Pressable>;
+  const favoriteButton=<Pressable accessibilityRole="button" accessibilityLabel="收藏歌曲" accessibilityValue={{text:isFavorite?'已收藏':'未收藏'}} onPress={toggleFavorite} style={{minWidth:46,minHeight:46,alignItems:'center',justifyContent:'center'}}><Ionicons name={isFavorite?'heart':'heart-outline'} size={24} color={isFavorite?favoriteHeartColor:'#FFFFFF'}/></Pressable>;
   const doublePillTransport=<Pressable accessibilityRole="button" accessibilityLabel={state.intent==='playing'?'暂停':'播放'} onPress={()=>{if(state.intent==='playing')controller.pause();else void controller.play();}} style={{width:68,height:68,alignItems:'center',justifyContent:'center'}}>{state.intent==='playing'?<View style={{flexDirection:'row',gap:9}}><View style={{width:9,height:32,borderRadius:4.5,backgroundColor:'#FFFFFF'}}/><View style={{width:9,height:32,borderRadius:4.5,backgroundColor:'#FFFFFF'}}/></View>:<Ionicons name="play" size={44} color="#FFFFFF" style={{marginLeft:4}}/>}</Pressable>;
   const cycleMode=(next:{repeat:'off'|'one'|'all';shuffle:boolean;label:string})=>{void services.preferences.update({repeat:next.repeat,shuffle:next.shuffle}).catch(()=>Alert.alert('设置未保存'));};
   const qualityLabel=qualityBadgeText(state.media?.quality??preferences.quality);

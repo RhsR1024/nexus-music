@@ -74,11 +74,20 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
   private var playbackRate = 1.0f
   private var targetVolume = 1.0f
   private var mixWithOthers = false
+  private enum class FadeMode { NONE, PLAY_IN, PAUSE_OUT, STOP_OUT }
+
   private var fadeEnabled = false
   private var fadeDurationMs = 500
   private var fadeGeneration = 0
   private var fadeRunnable: Runnable? = null
-  private var isFadingOutStop = false
+  private var fadeMode = FadeMode.NONE
+  private var fadeStartMs: Long? = null
+  private var fadeDurationActualMs = 0L
+  private var fadeFromVolume = 0f
+  private var fadeToVolume = 1f
+  private var fadeCompletion: (() -> Unit)? = null
+  private val isFadingOutStop: Boolean
+    get() = fadeMode == FadeMode.STOP_OUT
   private var fadingOutCacheKey: String? = null
   private var mediaInstalled = false
 
@@ -119,7 +128,7 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
 
   private val sleepTimer = PlaybackSleepTimer(
     changed = { body -> emit("sleep", body) },
-    expired = { remotePause() }
+    expired = { remotePause(immediate = false) }
   )
 
   private fun desiredProgressIntervalMs(): Long {
@@ -281,6 +290,10 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
       }
 
       override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (isPlaying && fadeMode == FadeMode.PLAY_IN && fadeStartMs == null) {
+          fadeStartMs = SystemClock.elapsedRealtime()
+          tickFade(fadeGeneration)
+        }
         syncTickers()
         if (entryId.isNotEmpty() && mediaInstalled && !isFadingOutStop) {
           report("status")
@@ -291,6 +304,7 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
         if (entryId.isEmpty() || !mediaInstalled) return
         if (retryCorruptCache()) return
         wantsPlay = false
+        cancelFade(restoreVolume = true)
         player.pause()
         invalidateCachedPlayback()
         report("error")
@@ -321,7 +335,7 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
     }
     if (!hasActiveEntry()) return
     if (action == "pause" || (action == "toggle" && wantsPlay)) {
-      remotePause()
+      remotePause(immediate = false)
       return
     }
     if (action == "play" || action == "toggle") {
@@ -440,32 +454,17 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
         }
       }
     }
-    if (isFadingOutStop && player.isPlaying && player.volume > 0.03f) {
+    if (isFadingOutStop && player.isPlaying && player.volume > 0.02f) {
+      // Finish a smooth residual fade-out tail without pausing the outgoing track early.
       val startVol = player.volume
-      fadeRunnable?.let { mainHandler.removeCallbacks(it) }
-      fadeRunnable = null
-      fadeGeneration += 1
-      val token = fadeGeneration
-      val steps = 7
-      var step = 0
-      val tail = object : Runnable {
-        override fun run() {
-          if (fadeGeneration != token || generation != newGeneration || entryId != id) return
-          step++
-          val rem = max(0f, 1f - step.toFloat() / steps.toFloat())
-          player.volume = startVol * rem * rem
-          if (step >= steps) {
-            fadeRunnable = null
-            isFadingOutStop = false
-            player.pause()
-            installSource()
-          } else {
-            mainHandler.postDelayed(this, 20L)
-          }
+      val ratio = if (targetVolume > 0f) min(1.0, max(0.2, (startVol / targetVolume).toDouble())) else 1.0
+      val tailMs = max(140, (min(fadeDurationMs, 450) * ratio).toInt())
+      scheduleFade(FadeMode.STOP_OUT, startVol, 0f, tailMs) {
+        if (generation == newGeneration && entryId == id) {
+          player.pause()
+          installSource()
         }
       }
-      fadeRunnable = tail
-      mainHandler.postDelayed(tail, 20L)
     } else {
       installSource()
     }
@@ -550,10 +549,12 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
 
   fun play(id: String, newGeneration: Int) {
     if (newGeneration != generation || entryId != id) return
+    val player = getOrCreatePlayer()
+    val alreadyPlayingOrFadingIn = wantsPlay && mediaInstalled && !isFadingOutStop &&
+      (fadeMode == FadeMode.PLAY_IN || (fadeMode == FadeMode.NONE && player.isPlaying))
     wantsPlay = true
     ensureMediaServiceStarted()
-    val player = getOrCreatePlayer()
-    if (mediaInstalled && !isFadingOutStop) {
+    if (!alreadyPlayingOrFadingIn && mediaInstalled && !isFadingOutStop) {
       if (player.playbackState == Player.STATE_READY && !initialSeekPending) {
         startPlaybackWithFade()
       } else if (!(fadeEnabled && fadeDurationMs >= 100 && targetVolume > 0f)) {
@@ -568,32 +569,25 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
     if (newGeneration < generation) return
     generation = newGeneration
     wantsPlay = false
-    cancelFade()
+    // Preserve an in-progress smooth pause fade-out when JS echoes back the
+    // remote pause generation, rather than killing or restarting the fade.
+    if (!immediate && fadeMode == FadeMode.PAUSE_OUT) {
+      return
+    }
     val player = exoPlayer
-    if (player != null && !immediate && fadeEnabled && fadeDurationMs >= 100 && player.isPlaying) {
-      val startVol = player.volume
-      val steps = max(1, fadeDurationMs / 20)
-      var currentStep = 0
-      val token = fadeGeneration
-      val runnable = object : Runnable {
-        override fun run() {
-          if (fadeGeneration != token || wantsPlay) return
-          currentStep++
-          val ratio = max(0f, 1f - currentStep.toFloat() / steps.toFloat())
-          player.volume = startVol * ratio * ratio
-          if (currentStep >= steps) {
-            fadeRunnable = null
-            player.pause()
-            player.volume = targetVolume
-            syncTickers()
-            report("paused")
-          } else {
-            mainHandler.postDelayed(this, 20L)
-          }
+    val startVol = player?.volume ?: targetVolume
+    cancelFade()
+    if (player != null && !immediate && fadeEnabled && fadeDurationMs >= 100 && player.isPlaying && startVol > 0.01f) {
+      val remainingFraction = if (targetVolume > 0f) min(1.0, max(0.15, (startVol / targetVolume).toDouble())) else 1.0
+      val effectiveMs = max(100, (fadeDurationMs * remainingFraction).toInt())
+      scheduleFade(FadeMode.PAUSE_OUT, startVol, 0f, effectiveMs) {
+        if (!wantsPlay) {
+          player.pause()
+          player.volume = targetVolume
+          syncTickers()
+          report("paused")
         }
       }
-      fadeRunnable = runnable
-      mainHandler.postDelayed(runnable, 20L)
       return
     }
     player?.pause()
@@ -602,15 +596,14 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
     report("paused")
   }
 
-  private fun remotePause() {
+  private fun remotePause(immediate: Boolean = true) {
     val id = entryId
     val itemID = systemItemId
-    pause(generation + 1, immediate = true)
+    pause(generation + 1, immediate = immediate)
     emit("remote", mapOf("action" to "pause", "generation" to generation, "entryId" to id, "itemID" to itemID))
   }
 
   private fun releaseFadingOutResources() {
-    isFadingOutStop = false
     fadingOutCacheKey?.let { audioCache.release(it) }
     fadingOutCacheKey = null
   }
@@ -623,39 +616,24 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
     generation = newGeneration
     wantsPlay = false
     val player = exoPlayer
-    val shouldSmoothFadeOut = !preservingSleep && fadeEnabled && fadeDurationMs >= 100 && player != null && player.isPlaying && player.volume > 0.01f
-    if (shouldSmoothFadeOut) {
-      fadeRunnable?.let { mainHandler.removeCallbacks(it) }
-      fadeRunnable = null
-      fadeGeneration += 1
-      releaseFadingOutResources()
-      fadingOutCacheKey = cacheKey
-      cacheKey = null
-      isFadingOutStop = true
-      val startVol = player!!.volume
-      val outMs = min(fadeDurationMs, 600)
-      val steps = max(1, outMs / 20)
-      var currentStep = 0
-      val token = fadeGeneration
-      val runnable = object : Runnable {
-        override fun run() {
-          if (fadeGeneration != token) return
-          currentStep++
-          val rem = max(0f, 1f - currentStep.toFloat() / steps.toFloat())
-          player.volume = startVol * rem * rem
-          if (currentStep >= steps) {
-            fadeRunnable = null
-            player.stop()
-            player.clearMediaItems()
-            releaseFadingOutResources()
-            player.volume = targetVolume
-          } else {
-            mainHandler.postDelayed(this, 20L)
-          }
-        }
+    val startVol = player?.volume ?: 0f
+    val wasAlreadyFadingOutStop = isFadingOutStop
+    val shouldSmoothFadeOut = !preservingSleep && fadeEnabled && fadeDurationMs >= 100 && player != null && player.isPlaying && startVol > 0.01f
+    if (shouldSmoothFadeOut && player != null) {
+      stopFadeTimerOnly()
+      if (!wasAlreadyFadingOutStop || cacheKey != null) {
+        releaseFadingOutResources()
+        fadingOutCacheKey = cacheKey
+        cacheKey = null
       }
-      fadeRunnable = runnable
-      mainHandler.postDelayed(runnable, 20L)
+      val outMs = min(fadeDurationMs, 1000)
+      scheduleFade(FadeMode.STOP_OUT, startVol, 0f, outMs) {
+        player.stop()
+        player.clearMediaItems()
+        releaseFadingOutResources()
+        player.volume = targetVolume
+        syncTickers()
+      }
     } else if (preservingSleep && isFadingOutStop) {
       cacheKey?.let { audioCache.release(it) }
       cacheKey = null
@@ -695,7 +673,11 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
   fun configureVolume(value: Double) {
     if (!value.isFinite()) return
     targetVolume = value.coerceIn(0.0, 1.0).toFloat()
-    if (fadeRunnable == null) exoPlayer?.volume = targetVolume
+    when (fadeMode) {
+      FadeMode.PLAY_IN -> fadeToVolume = targetVolume
+      FadeMode.NONE -> exoPlayer?.volume = targetVolume
+      else -> Unit
+    }
   }
 
   fun configureRate(value: Double) {
@@ -821,44 +803,139 @@ internal class NativePlaybackEngine private constructor(private val appContext: 
     player.replaceMediaItem(player.currentMediaItemIndex, updated)
   }
 
-  private fun cancelFade(restoreVolume: Boolean = false) {
+  private fun stopFadeTimerOnly() {
     fadeRunnable?.let { mainHandler.removeCallbacks(it) }
     fadeRunnable = null
     fadeGeneration += 1
-    if (isFadingOutStop) {
-      isFadingOutStop = false
+    fadeStartMs = null
+    fadeCompletion = null
+  }
+
+  private fun cancelFade(restoreVolume: Boolean = false) {
+    val wasStopOut = (fadeMode == FadeMode.STOP_OUT)
+    stopFadeTimerOnly()
+    fadeMode = FadeMode.NONE
+    if (wasStopOut) {
       exoPlayer?.pause()
       releaseFadingOutResources()
     }
     if (restoreVolume) exoPlayer?.volume = targetVolume
   }
 
-  private fun startPlaybackWithFade() {
-    cancelFade()
-    val player = exoPlayer ?: return
-    player.playbackParameters = PlaybackParameters(playbackRate)
-    if (fadeEnabled && fadeDurationMs >= 100 && targetVolume > 0f) {
-      val steps = max(1, fadeDurationMs / 20)
-      var currentStep = 0
-      val token = fadeGeneration
-      player.volume = 0f
-      player.play()
-      val runnable = object : Runnable {
-        override fun run() {
-          if (fadeGeneration != token || !wantsPlay) return
-          currentStep++
-          val ratio = min(1f, currentStep.toFloat() / steps.toFloat())
-          player.volume = targetVolume * ratio * ratio
-          if (currentStep >= steps) {
-            fadeRunnable = null
-            player.volume = targetVolume
-          } else {
-            mainHandler.postDelayed(this, 20L)
+  private fun scheduleFade(
+    mode: FadeMode,
+    from: Float,
+    to: Float,
+    durationMs: Int,
+    waitForPlaying: Boolean = false,
+    onComplete: () -> Unit
+  ) {
+    stopFadeTimerOnly()
+    fadeMode = mode
+    fadeFromVolume = from
+    fadeToVolume = to
+    fadeDurationActualMs = max(50L, durationMs.toLong())
+    fadeCompletion = onComplete
+    val player = exoPlayer
+    player?.volume = from
+    val now = SystemClock.elapsedRealtime()
+    fadeStartMs = if (!waitForPlaying || player?.isPlaying == true) now else null
+    val token = fadeGeneration
+    val runnable = object : Runnable {
+      override fun run() {
+        tickFade(token)
+      }
+    }
+    fadeRunnable = runnable
+    mainHandler.postDelayed(runnable, 16L)
+  }
+
+  private fun tickFade(token: Int) {
+    if (fadeGeneration != token || fadeMode == FadeMode.NONE) return
+    fadeRunnable?.let { mainHandler.removeCallbacks(it) }
+    val player = exoPlayer ?: run {
+      stopFadeTimerOnly()
+      fadeMode = FadeMode.NONE
+      return
+    }
+    val now = SystemClock.elapsedRealtime()
+    when (fadeMode) {
+      FadeMode.NONE -> return
+      FadeMode.PLAY_IN -> {
+        if (!wantsPlay) {
+          stopFadeTimerOnly()
+          fadeMode = FadeMode.NONE
+          return
+        }
+        if (fadeStartMs == null) {
+          // Wait until audio output actually begins so lock-screen wakeup or
+          // network buffering does not consume the fade-in window silently.
+          if (!player.isPlaying) {
+            player.volume = fadeFromVolume
+            fadeRunnable?.let { mainHandler.postDelayed(it, 16L) }
+            return
           }
+          fadeStartMs = now
+        }
+        val elapsed = max(0L, now - (fadeStartMs ?: now)).toDouble()
+        val progress = min(1.0, elapsed / fadeDurationActualMs.toDouble())
+        val eased = (progress * progress).toFloat()
+        player.volume = fadeFromVolume + (fadeToVolume - fadeFromVolume) * eased
+        if (progress >= 1.0) {
+          val done = fadeCompletion
+          stopFadeTimerOnly()
+          fadeMode = FadeMode.NONE
+          player.volume = fadeToVolume
+          done?.invoke()
+        } else {
+          fadeRunnable?.let { mainHandler.postDelayed(it, 16L) }
         }
       }
-      fadeRunnable = runnable
-      mainHandler.postDelayed(runnable, 20L)
+      FadeMode.PAUSE_OUT -> {
+        if (wantsPlay) return
+        val elapsed = max(0L, now - (fadeStartMs ?: now)).toDouble()
+        val progress = min(1.0, elapsed / fadeDurationActualMs.toDouble())
+        val rem = max(0.0, 1.0 - progress).toFloat()
+        player.volume = fadeFromVolume * rem * rem
+        if (progress >= 1.0) {
+          val done = fadeCompletion
+          stopFadeTimerOnly()
+          fadeMode = FadeMode.NONE
+          done?.invoke()
+        } else {
+          fadeRunnable?.let { mainHandler.postDelayed(it, 16L) }
+        }
+      }
+      FadeMode.STOP_OUT -> {
+        val elapsed = max(0L, now - (fadeStartMs ?: now)).toDouble()
+        val progress = min(1.0, elapsed / fadeDurationActualMs.toDouble())
+        val rem = max(0.0, 1.0 - progress).toFloat()
+        player.volume = fadeFromVolume * rem * rem
+        if (progress >= 1.0) {
+          val done = fadeCompletion
+          stopFadeTimerOnly()
+          fadeMode = FadeMode.NONE
+          done?.invoke()
+        } else {
+          fadeRunnable?.let { mainHandler.postDelayed(it, 16L) }
+        }
+      }
+    }
+  }
+
+  private fun startPlaybackWithFade(fromVolume: Float? = null) {
+    val player = exoPlayer ?: return
+    val resumingFromPauseFade = (fadeMode == FadeMode.PAUSE_OUT)
+    val startVol = fromVolume ?: if (resumingFromPauseFade) player.volume else 0f
+    cancelFade()
+    player.playbackParameters = PlaybackParameters(playbackRate)
+    if (fadeEnabled && fadeDurationMs >= 100 && targetVolume > 0f) {
+      val clampedStart = min(max(0f, startVol), targetVolume)
+      val remainingFraction = if (targetVolume > 0f) max(0.15, ((targetVolume - clampedStart) / targetVolume).toDouble()) else 1.0
+      val effectiveMs = max(100, (fadeDurationMs * remainingFraction).toInt())
+      player.volume = clampedStart
+      player.play()
+      scheduleFade(FadeMode.PLAY_IN, clampedStart, targetVolume, effectiveMs, waitForPlaying = !resumingFromPauseFade) {}
     } else {
       player.volume = targetVolume
       player.play()

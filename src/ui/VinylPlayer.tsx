@@ -16,7 +16,7 @@ import {QualityPill,qualityBadgeText} from './QualityPickerSheet.tsx';
 import {SkipGlyph} from './SkipGlyph.tsx';
 import {Vinyl} from './PlayerVisuals.tsx';
 import {Text} from './Typography.tsx';
-import {paper,space,typography} from './tokens.ts';
+import {favoriteHeartColor,paper,space,typography} from './tokens.ts';
 import {useStablePlaybackStatus} from './usePlaybackStatus.ts';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
@@ -76,8 +76,8 @@ export function VinylPlayer({services,track,favoriteTrack,lyricTrack,font,onMore
             </Pressable>
             <ClickableArtistLine track={track} onArtistPress={onArtistPress} textStyle={{fontSize:13,color:paper.artistInk}}/>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="收藏歌曲" onPress={toggleFavorite} style={styles.hit}>
-            <Ionicons name={isFavorite?'heart':'heart-outline'} size={22} color={paper.heartInk}/>
+          <Pressable accessibilityRole="button" accessibilityLabel="收藏歌曲" accessibilityValue={{text:isFavorite?'已收藏':'未收藏'}} onPress={toggleFavorite} style={styles.hit}>
+            <Ionicons name={isFavorite?'heart':'heart-outline'} size={22} color={isFavorite?favoriteHeartColor:paper.heartInk}/>
           </Pressable>
         </View>
         <View testID="vinyl-inline-lyrics" style={{flex:1,minHeight:160,overflow:'hidden'}}>
@@ -93,7 +93,7 @@ export function VinylPlayer({services,track,favoriteTrack,lyricTrack,font,onMore
             <ClickableArtistLine track={track} onArtistPress={onArtistPress} textStyle={styles.artist}/>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="收藏歌曲" accessibilityValue={{text:isFavorite?'已收藏':'未收藏'}} onPress={toggleFavorite} style={[styles.hit,{marginRight:-5}]}>
-            <Ionicons name={isFavorite?'heart':'heart-outline'} size={24} color={paper.heartInk}/>
+            <Ionicons name={isFavorite?'heart':'heart-outline'} size={24} color={isFavorite?favoriteHeartColor:paper.heartInk}/>
           </Pressable>
         </View>
         <View style={{flex:1,minHeight:space.lg}}/>

@@ -18,6 +18,7 @@ import { PlayModeButton } from './PlayModeButton.tsx';
 import { PlaybackProgress } from './PlaybackProgress.tsx';
 import { SkipGlyph } from './SkipGlyph.tsx';
 import { Text } from './Typography.tsx';
+import { favoriteHeartColor } from './tokens.ts';
 import { useStablePlaybackStatus } from './usePlaybackStatus.ts';
 
 const SPIN_DURATION_MS: Record<GrooveSpinSpeed, number> = {
@@ -289,10 +290,11 @@ export function GroovePlayer({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="收藏歌曲"
+            accessibilityValue={{ text: isFav ? '已收藏' : '未收藏' }}
             onPress={() => void services.songFavorites.toggle(favoriteTrack).catch(() => Alert.alert('收藏未保存'))}
             style={styles.hit}
           >
-            <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={24} color={isFav ? '#F07A8C' : '#F2EDE6'} />
+            <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={24} color={isFav ? favoriteHeartColor : '#F2EDE6'} />
           </Pressable>
         </View>
 

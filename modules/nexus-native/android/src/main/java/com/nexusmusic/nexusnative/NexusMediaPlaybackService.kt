@@ -28,6 +28,10 @@ class NexusMediaPlaybackService : MediaSessionService() {
         engine.handleSystemCommand("pause")
       }
 
+      override fun setPlayWhenReady(playWhenReady: Boolean) {
+        engine.handleSystemCommand(if (playWhenReady) "play" else "pause")
+      }
+
       override fun seekToNext() {
         engine.handleSystemCommand("next")
       }

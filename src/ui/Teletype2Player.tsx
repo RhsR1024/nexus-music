@@ -16,6 +16,7 @@ import { useLyricDocument } from './Lyrics.tsx';
 import { PlaybackProgress } from './PlaybackProgress.tsx';
 import { SliderControl } from './SliderControl.tsx';
 import { Text } from './Typography.tsx';
+import { favoriteHeartColor } from './tokens.ts';
 
 const NativeLocalCanvas = requireNativeView<
   ViewProps & {
@@ -521,10 +522,11 @@ export function Teletype2Player({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={isFav ? '取消收藏' : '收藏歌曲'}
+            accessibilityValue={{ text: isFav ? '已收藏' : '未收藏' }}
             onPress={() => { void services.songFavorites.toggle(favoriteTrack).catch(() => Alert.alert('收藏未保存')); }}
             style={{ width: 42, height: 36, borderRadius: 10, backgroundColor: '#262321', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}
           >
-            <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={18} color={isFav ? '#E25852' : '#D9D2C8'} />
+            <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={18} color={isFav ? favoriteHeartColor : '#D9D2C8'} />
           </Pressable>
 
           <View style={{ flexDirection: 'row', backgroundColor: '#0E0D0C', borderRadius: 10, padding: 3, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', gap: 4 }}>

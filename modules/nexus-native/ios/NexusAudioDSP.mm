@@ -29,6 +29,7 @@ struct NexusTapStorage { std::shared_ptr<nexus::AudioDSP> core; };
     if(status!=noErr) { *provided=0; return; }
     if(*provided<=0) return;
     auto core=static_cast<NexusTapStorage *>(MTAudioProcessingTapGetStorage(tap))->core.get();
+    if(!core->isProcessingNeeded()) return;
     float *channels[8]={}; uint32_t strides[8]={},count=0;
     for(UInt32 buffer=0;buffer<buffers->mNumberBuffers;buffer++) {
       const AudioBuffer& item=buffers->mBuffers[buffer];

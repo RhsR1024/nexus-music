@@ -24,7 +24,7 @@ import {PlaylistPicker} from './PlaylistPicker.tsx';
 import type {Track} from '../domain/track.ts';
 import {QueuePanel,QueueView} from './QueueView.tsx';
 import {useTheme,useThemedStyles,type Theme} from './theme.tsx';
-import {classicArtworkLayout,classicBlushBackground,classicInk,classicLyricLayout,classicMetadataLayout,classicSkipIcon,paper,surfaceTokens} from './tokens.ts';
+import {classicArtworkLayout,classicBlushBackground,classicInk,classicLyricLayout,classicMetadataLayout,classicSkipIcon,favoriteHeartColor,paper,surfaceTokens} from './tokens.ts';
 import { ClassicLyrics,ClassicLyricChrome,Lyrics } from './Lyrics.tsx';
 import { PlayModeButton } from './PlayModeButton.tsx';
 import { QualityPickerSheet,QualityPill,qualityBadgeText } from './QualityPickerSheet.tsx';
@@ -359,7 +359,7 @@ export function Player({ services, fused=false, barVariant='liquid', onSearchArt
     <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:0,marginHorizontal:25.5}}>
       <PlayModeButton repeat={preferences.repeat} shuffle={preferences.shuffle} color={classicToolInk} activeColor={theme.mode==='dark'?theme.palette.accent:paper.accent} mutedColor={classicToolInk} size={25} onCycle={cyclePlayMode}/>
       {glyphButton(<Ionicons name="chatbubbles-outline" size={20} color={classicToolInk} style={{transform:[{scaleX:-1.164},{scaleY:.957}]}}/>,'歌曲评论',()=>openComments(entry.track,false))}
-      {glyphButton(<MaterialIcons name={isFav?'favorite':'favorite-border'} size={24} color={isFav?(theme.mode==='dark'?theme.palette.accent:paper.accent):classicToolInk}/>,'收藏歌曲',()=>{void services.songFavorites.toggle(entry.track).catch(()=>Alert.alert('保存失败','原有收藏保留，请重试。'));},isFav?'已收藏':'未收藏')}
+      {glyphButton(<MaterialIcons name={isFav?'favorite':'favorite-border'} size={24} color={isFav?favoriteHeartColor:classicToolInk}/>,'收藏歌曲',()=>{void services.songFavorites.toggle(entry.track).catch(()=>Alert.alert('保存失败','原有收藏保留，请重试。'));},isFav?'已收藏':'未收藏')}
       <Pressable accessibilityRole="button" accessibilityLabel="加入歌单" onPress={()=>openPlaylist([entry.track],false)} style={{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'}}>{playlistJar}</Pressable>
       {glyphButton(<MaterialIcons name="format-list-bulleted" size={24} color={classicToolInk} style={{transform:[{scaleX:1.091}]}}/>,'查看播放队列',()=>openQueueSheet(null))}
     </View>
@@ -418,7 +418,7 @@ export function Player({ services, fused=false, barVariant='liquid', onSearchArt
         const icon=action==='toggle'?(state.intent==='playing'?'pause':'play'):favorite?'heart':'heart-outline';
         return <Pressable key={action} testID={`mini-action-${action}`} accessibilityRole="button" accessibilityLabel={label} accessibilityValue={action==='favorite'?{text:favorite?'已收藏':'未收藏'}:undefined} onPress={()=>{
           if(action==='toggle')toggle();else if(action==='previous')services.playback.next(-1);else if(action==='next')services.playback.next();else void services.songFavorites.toggle(entry.track).catch(()=>Alert.alert('收藏未保存','原有数据保留，请重试。'));
-        }} style={{minWidth:40,minHeight:44,alignItems:'center',justifyContent:'center'}}>{action==='previous'||action==='next'?<SkipGlyph direction={action==='previous'?'back':'forward'} width={15} height={18} gap={2.5} color={s.ink}/>:<Ionicons name={icon} size={action==='toggle'?22:20} color={action==='favorite'&&favorite?s.accent:s.ink}/>}</Pressable>;
+        }} style={{minWidth:40,minHeight:44,alignItems:'center',justifyContent:'center'}}>{action==='previous'||action==='next'?<SkipGlyph direction={action==='previous'?'back':'forward'} width={15} height={18} gap={2.5} color={s.ink}/>:<Ionicons name={icon} size={action==='toggle'?22:20} color={action==='favorite'&&favorite?favoriteHeartColor:s.ink}/>}</Pressable>;
       })}</View>
     </View>;
   void onSearchArtist;

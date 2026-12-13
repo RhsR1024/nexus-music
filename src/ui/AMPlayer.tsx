@@ -10,6 +10,7 @@ import {Lyrics} from './Lyrics.tsx';
 import {QueuePanel} from './QueueView.tsx';
 import {CommentsModal} from './CommentsModal.tsx';
 import {Text} from './Typography.tsx';
+import {favoriteHeartColor} from './tokens.ts';
 
 type Content='cover'|'lyrics'|'comments'|'queue';
 export function AMPlayer({services,track,favoriteTrack,lyricTrack,font,controls,onMore,onStyle,onComments,onArtistPress,onChromeHiddenChange}:{services:Services;track:Track;favoriteTrack:Track;lyricTrack:Track;font?:string;controls:ReactNode;onMore:()=>void;onStyle:()=>void;onComments?:()=>void;onArtistPress?:(artist:TrackArtistRef)=>void;onChromeHiddenChange?:(hidden:boolean)=>void}){
@@ -30,7 +31,7 @@ export function AMPlayer({services,track,favoriteTrack,lyricTrack,font,controls,
   // and playlist-note at 55% white; measured pitch is 85.33pt.
   const tool=(glyph:(color:string)=>ReactNode,label:string,action:()=>void,id?:string,selected?:boolean)=><Pressable testID={id} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected}} onPress={action} style={{minWidth:48,minHeight:48,alignItems:'center',justifyContent:'center'}}>{glyph(selected?'#FFFFFF':'rgba(255,255,255,0.55)')}</Pressable>;
   // IMG_4866 keeps the cover actions as 30pt quiet discs beside the title block; bodyInfo uses 34pt discs with hitSlop for 44pt target.
-  const circle=(name:React.ComponentProps<typeof Ionicons>['name'],label:string,action:()=>void,value?:string,size=30)=><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={value?{text:value}:undefined} hitSlop={size<44?Math.ceil((44-size)/2):0} onPress={action} style={{width:size,height:size,borderRadius:size/2,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(255,255,255,0.12)'}}><Ionicons name={name} size={size<=30?18:20} color="#FFFFFF"/></Pressable>;
+  const circle=(name:React.ComponentProps<typeof Ionicons>['name'],label:string,action:()=>void,value?:string,size=30,color='#FFFFFF')=><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={value?{text:value}:undefined} hitSlop={size<44?Math.ceil((44-size)/2):0} onPress={action} style={{width:size,height:size,borderRadius:size/2,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(255,255,255,0.12)'}}><Ionicons name={name} size={size<=30?18:20} color={color}/></Pressable>;
   const albumSuffix=track.album?` — ${track.album}`:undefined;
   const coverInfo=<View testID="am-song-info" style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:56,marginTop:fontScale>1.4?20:32}}>
     <View style={{flex:1,minWidth:0,gap:5}}>
@@ -40,7 +41,7 @@ export function AMPlayer({services,track,favoriteTrack,lyricTrack,font,controls,
     {/* IMG_4866 heart/dots ink centre stays at 583pt while the text block
         sits 2pt higher, so the icon pair keeps the old offset. */}
     <View style={{flexDirection:'row',gap:6,marginTop:2}}>
-      {circle(favorite?'heart':'heart-outline','收藏歌曲',()=>{void services.songFavorites.toggle(favoriteTrack).then(()=>setError('')).catch(()=>setError('收藏未保存，已有数据保留。'));},favorite?'已收藏':'未收藏')}
+      {circle(favorite?'heart':'heart-outline','收藏歌曲',()=>{void services.songFavorites.toggle(favoriteTrack).then(()=>setError('')).catch(()=>setError('收藏未保存，已有数据保留。'));},favorite?'已收藏':'未收藏',30,favorite?favoriteHeartColor:'#FFFFFF')}
       {circle('ellipsis-horizontal','更多播放控制',onMore)}
     </View>
   </View>;
@@ -51,7 +52,7 @@ export function AMPlayer({services,track,favoriteTrack,lyricTrack,font,controls,
       <ClickableArtistLine track={track} onArtistPress={onArtistPress} suffix={albumSuffix} textStyle={{color:'rgba(255,255,255,0.66)',fontSize:14}}/>
     </View>
     <View style={{flexDirection:'row',gap:10}}>
-      {circle(favorite?'heart':'heart-outline','收藏歌曲',()=>{void services.songFavorites.toggle(favoriteTrack).then(()=>setError('')).catch(()=>setError('收藏未保存，已有数据保留。'));},favorite?'已收藏':'未收藏',34)}
+      {circle(favorite?'heart':'heart-outline','收藏歌曲',()=>{void services.songFavorites.toggle(favoriteTrack).then(()=>setError('')).catch(()=>setError('收藏未保存，已有数据保留。'));},favorite?'已收藏':'未收藏',34,favorite?favoriteHeartColor:'#FFFFFF')}
       {circle('ellipsis-horizontal','更多播放控制',onMore,undefined,34)}
     </View>
   </View>;

@@ -9,7 +9,7 @@ import {lyricOffset} from '../lyrics/settings.ts';
 import {Cover} from './Cover.tsx';
 import {Text} from './Typography.tsx';
 import {useTheme, type Theme} from './theme.tsx';
-import {surfaceTokens, space, typography} from './tokens.ts';
+import {favoriteHeartColor, surfaceTokens, space, typography} from './tokens.ts';
 
 const platformName:Record<string,string>={wy:'网易云',tx:'QQ音乐',kw:'酷我',kg:'酷狗',mg:'咪咕',qishui:'汽水'};
 
@@ -27,9 +27,9 @@ export function PlayerMenu({services,track,favoriteTrack,layoutLabel,queueCount,
   const platform=track.origin.kind==='online'?platformName[track.origin.platform]:track.origin.kind==='imported'?'汽水':track.origin.kind==='radio'?'全球电台':'本地';
   const subtitle=[track.artist,track.album,platform].filter(Boolean).join(' · ');
   const toggleFavorite=()=>{void services.songFavorites.toggle(favoriteTrack).catch(()=>Alert.alert('收藏未保存','已有数据保留，请重试。'));};
-  const card=(icon:React.ComponentProps<typeof Ionicons>['name'],label:string,action:()=>void,active=false)=>(
+  const card=(icon:React.ComponentProps<typeof Ionicons>['name'],label:string,action:()=>void,active=false,iconColor?:string)=>(
     <Pressable disabled={sharing} accessibilityRole="button" accessibilityLabel={label} accessibilityValue={active?{text:'已收藏'}:undefined} onPress={action} style={styles.card}>
-      <View style={styles.tile}><Ionicons name={icon} size={22} color={s.accent}/></View>
+      <View style={styles.tile}><Ionicons name={icon} size={22} color={iconColor??s.accent}/></View>
       <Text style={styles.cardLabel}>{label}</Text>
     </Pressable>);
   const row=(icon:React.ComponentProps<typeof Ionicons>['name'],label:string,value:string,action:()=>void,last=false)=>(
@@ -50,7 +50,7 @@ export function PlayerMenu({services,track,favoriteTrack,layoutLabel,queueCount,
       </View>
     </View>
     <View style={styles.cards}>
-      {card(favorite?'heart':'heart-outline','收藏',toggleFavorite,favorite)}
+      {card(favorite?'heart':'heart-outline','收藏',toggleFavorite,favorite,favorite?favoriteHeartColor:undefined)}
       {card('play-skip-forward-outline','下一首',()=>services.playback.next())}
       {card('albums-outline','歌单',onPlaylist)}
       {onDownload?card('cloud-download-outline',downloadLabel,onDownload):card('share-outline','分享',()=>{void share();})}

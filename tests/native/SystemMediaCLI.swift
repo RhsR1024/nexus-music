@@ -23,10 +23,11 @@ import CoreGraphics
     context.setFillColor(CGColor(red: 0.2, green: 0.7, blue: 0.3, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: 32, height: 32))
     let output = CGImageDestinationCreateWithURL(picture as CFURL, UTType.png.identifier as CFString, 1, nil)!
     CGImageDestinationAddImage(output, context.makeImage()!, nil); check(CGImageDestinationFinalize(output), "fixture image")
-    var commands: [[String: Any]] = [], readyItems = Set<String>()
+    var commands: [[String: Any]] = [], readyItems = Set<String>(), pausedEvents = 0
     let engine = NativePlaybackEngine(muted: true) { event, body in
       if event == "remote" { commands.append(body) }
       if event == "playback", body["kind"] as? String == "ready", let id = body["entryId"] as? String { readyItems.insert(id) }
+      if event == "playback", body["kind"] as? String == "paused" { pausedEvents += 1 }
     }
     defer { engine.dispose() }
     check(engine.handleSystemCommand("play") == .noSuchContent, "empty media must reject remote playback")
@@ -79,7 +80,60 @@ import CoreGraphics
     check(((info()[MPNowPlayingInfoPropertyPlaybackRate] as? NSNumber)?.doubleValue ?? 0) > 0, "remote toggle resumes from paused state")
     check(engine.handleSystemCommand("pause") == .success, "pause before queue commands accepted")
     for action in ["next", "previous"] { check(engine.handleSystemCommand(action) == .success, "accepted \(action)"); check(commands.last?["itemID"] as? String == "b", "control identity") }
-    engine.stop(100); engine.setSystemArtwork(picture.absoluteString, "b"); pump()
+
+    // Lock-screen fade-in, fade-out, JS echo resilience, mid-fade reversal, and spectrum toggle without pause
+    check(engine.handleSystemCommand("seek", seconds: 0) == .success, "rewind before fade tests")
+    pump(0.05)
+    engine.configureFade(true, 260)
+    check(engine.handleSystemCommand("play") == .success, "remote play with fade enabled")
+    let fadePlayDeadline = Date().addingTimeInterval(5)
+    while ((info()[MPNowPlayingInfoPropertyPlaybackRate] as? NSNumber)?.doubleValue ?? 0) <= 0 && Date() < fadePlayDeadline { pump(0.02) }
+    check(((info()[MPNowPlayingInfoPropertyPlaybackRate] as? NSNumber)?.doubleValue ?? 0) > 0, "remote fade play starts playback")
+    // Simulate JS echoing back play(entryId, generation) during fade-in, plus spectrum toggle (Player <-> Discover)
+    let playGen = (commands.last?["generation"] as? Int) ?? 3
+    engine.play("b", playGen)
+    engine.setSpectrumEnabled(false)
+    engine.setSpectrumEnabled(true)
+    pump(0.35)
+    check(((info()[MPNowPlayingInfoPropertyPlaybackRate] as? NSNumber)?.doubleValue ?? 0) > 0, "playback remains active across JS echo and spectrum toggle")
+
+    // Lock-screen smooth pause fade-out must not finish instantaneously and must survive JS pause echo
+    let pausedBeforeFade = pausedEvents
+    check(engine.handleSystemCommand("pause") == .success, "remote fade pause accepted")
+    let remotePauseGen = (commands.last?["generation"] as? Int) ?? (playGen + 1)
+    check((info()[MPNowPlayingInfoPropertyPlaybackRate] as? NSNumber)?.doubleValue == 0, "Now Playing flips immediately to paused state during fade-out")
+    pump(0.05)
+    engine.pause(remotePauseGen) // Simulate JS echo from remote event
+    check(pausedEvents == pausedBeforeFade, "remote pause fade-out must still be fading at 50ms rather than cutting off immediately")
+    let fadePauseDeadline = Date().addingTimeInterval(2)
+    while pausedEvents == pausedBeforeFade && Date() < fadePauseDeadline { pump(0.02) }
+    check(pausedEvents > pausedBeforeFade, "remote pause fade-out must complete and emit paused")
+
+    // Mid-fade-out resume reversal must stay playing
+    check(engine.handleSystemCommand("seek", seconds: 0) == .success, "rewind before reversal test")
+    pump(0.05)
+    check(engine.handleSystemCommand("play") == .success, "resume before reversal test")
+    pump(0.32)
+    let pausedBeforeReverse = pausedEvents
+    check(engine.handleSystemCommand("pause") == .success, "start pause fade-out for reversal")
+    pump(0.08)
+    check(engine.handleSystemCommand("play") == .success, "reverse fade-out back to play")
+    pump(0.35)
+    check(pausedEvents == pausedBeforeReverse, "reversing a pause fade-out must not emit delayed paused")
+    check(((info()[MPNowPlayingInfoPropertyPlaybackRate] as? NSNumber)?.doubleValue ?? 0) > 0, "reversed playback stays playing")
+
+    // Track switch fade-out -> load next -> fade-in
+    engine.stop(50)
+    load("c", 50)
+    engine.play("c", 50)
+    let cReadyDeadline = Date().addingTimeInterval(5)
+    while !readyItems.contains("c") && Date() < cReadyDeadline { pump(0.02) }
+    check(readyItems.contains("c"), "track switch with active fade must reach ready")
+    pump(0.35)
+    check(((info()[MPNowPlayingInfoPropertyPlaybackRate] as? NSNumber)?.doubleValue ?? 0) > 0, "switched track resumes playing with fade-in")
+
+    engine.configureFade(false, 500)
+    engine.stop(100); engine.setSystemArtwork(picture.absoluteString, "c"); pump()
     check(info().isEmpty && !MPRemoteCommandCenter.shared().likeCommand.isEnabled, "stop clears media and controls")
     for action in ["play", "toggle", "next", "previous"] { check(engine.handleSystemCommand(action) == .noSuchContent, "stopped \(action) rejected") }
     check(engine.handleSystemCommand("seek", seconds: 1) == .noSuchContent, "stopped seek rejected")

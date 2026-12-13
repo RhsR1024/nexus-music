@@ -16,6 +16,7 @@ import { Cover } from './Cover.tsx';
 import { useLyricDocument } from './Lyrics.tsx';
 import { PlaybackProgress } from './PlaybackProgress.tsx';
 import { Text } from './Typography.tsx';
+import { favoriteHeartColor } from './tokens.ts';
 import { useStablePlaybackStatus } from './usePlaybackStatus.ts';
 
 export { teletypeVisibleChars };
@@ -207,10 +208,11 @@ export function TeletypePlayer({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="收藏歌曲"
+            accessibilityValue={{ text: isFav ? '已收藏' : '未收藏' }}
             onPress={() => void services.songFavorites.toggle(favoriteTrack).catch(() => Alert.alert('收藏未保存'))}
             style={styles.hit}
           >
-            <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={22} color={isFav ? pal.accent : pal.muted} />
+            <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={22} color={isFav ? favoriteHeartColor : pal.muted} />
           </Pressable>
         </View>
 

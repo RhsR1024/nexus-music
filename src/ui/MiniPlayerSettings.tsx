@@ -5,7 +5,7 @@ import type {Services} from '../app/services.ts';
 import {miniActionLabels,miniPlayerDefaults,type MiniAction} from '../domain/miniPlayer.ts';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {surfaceTokens} from './tokens.ts';
+import {favoriteHeartColor,surfaceTokens} from './tokens.ts';
 const actionIcons:Record<MiniAction,React.ComponentProps<typeof Ionicons>['name']>={
   previous:'play-back',toggle:'pause',next:'play-forward',favorite:'heart',queue:'list',
 };
@@ -26,7 +26,7 @@ export function MiniPlayerSettings({services}:{services:Services}){
       </View>
       <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
         {value.miniActions.map(action=><View key={action} style={{width:30,height:30,borderRadius:15,backgroundColor:action==='toggle'?s.ink:'transparent',alignItems:'center',justifyContent:'center'}}>
-          <Ionicons name={actionIcons[action]} size={action==='toggle'?15:17} color={action==='toggle'?(s.dark?'#171717':'#FFFFFF'):action==='favorite'?s.accent:s.ink}/>
+          <Ionicons name={actionIcons[action]} size={action==='toggle'?15:17} color={action==='toggle'?(s.dark?'#171717':'#FFFFFF'):action==='favorite'?favoriteHeartColor:s.ink}/>
         </View>)}
       </View>
     </View>
