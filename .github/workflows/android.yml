@@ -75,7 +75,7 @@ jobs:
           fi
           chmod +x gradlew
           for attempt in 1 2 3; do
-            if ./gradlew :nexus-native:testDebugUnitTest :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace; then
+            if ./gradlew --init-script gradle/maven-mirror.init.gradle :nexus-native:testDebugUnitTest :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then

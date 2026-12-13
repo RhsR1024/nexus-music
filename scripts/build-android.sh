@@ -53,7 +53,7 @@ if [ ! -f app/debug.keystore ]; then
   keytool -genkeypair -keystore app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 fi
 chmod +x gradlew
-./gradlew :nexus-native:testDebugUnitTest ":app:${gradle_task}" --no-daemon "$@"
+./gradlew --init-script gradle/maven-mirror.init.gradle :nexus-native:testDebugUnitTest ":app:${gradle_task}" --no-daemon "$@"
 popd >/dev/null
 
 apk_path=$(find -L "android/app/build/outputs/apk/${apk_dir}" -maxdepth 2 -name "*.apk" | head -n 1 || true)

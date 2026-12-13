@@ -49,6 +49,7 @@ export function AM2Player({services,track,favoriteTrack,lyricTrack,font,identity
   useEffect(()=>()=>model.dispose(),[model]);
   useEffect(()=>{const hidden=!columns&&(view.content!=='cover'||settings);onChromeHiddenChange?.(hidden);return()=>{onChromeHiddenChange?.(false);};},[columns,view.content,settings,onChromeHiddenChange]);
   const update=(patch:Parameters<typeof services.preferences.update>[0])=>{void services.preferences.update(patch).then(()=>setError('')).catch(()=>setError('设置未保存，之前的设置保留。'));};
+  const adjustDelay=(delta:number)=>{void services.preferences.adjustAm2Delay(delta).then(()=>setError('')).catch(()=>setError('设置未保存，之前的设置保留。'));};
   const favorite=services.songFavorites.isFavorite(favoriteTrack);
   const button=(title:string,action:()=>void,id?:string)=><Pressable testID={id} accessibilityRole="button" onPress={action} style={{minHeight:42,paddingHorizontal:12,borderRadius:12,backgroundColor:'rgba(255,255,255,0.12)',justifyContent:'center'}}><Text style={{color:'#FFFFFF',fontSize:14}}>{title}</Text></Pressable>;
   const circle=(name:React.ComponentProps<typeof Ionicons>['name'],label:string,action:()=>void,value?:string)=><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={value?{text:value}:undefined} onPress={action} style={{width:34,height:34,borderRadius:17,backgroundColor:'rgba(255,255,255,0.12)',alignItems:'center',justifyContent:'center'}}><Ionicons name={name} color="#FFFFFF" size={19}/></Pressable>;
@@ -92,7 +93,7 @@ export function AM2Player({services,track,favoriteTrack,lyricTrack,font,identity
     {settings?<ScrollView style={{flex:1}} contentContainerStyle={{gap:12,paddingVertical:8}} showsVerticalScrollIndicator={false}>
       {button(`自动展开歌词：${preferences.am2AutoLyrics?'开':'关'}`,()=>update({am2AutoLyrics:!preferences.am2AutoLyrics}),'am2-auto')}
       <Text style={{color:'rgba(255,255,255,0.68)',fontSize:13}}>在歌词页停止操作后，自动展开歌词区域。</Text>
-      <View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8}}>{button('缩短等待',()=>update({am2DelaySeconds:Math.max(1,preferences.am2DelaySeconds-1)}),'am2-delay-minus')}<Text testID="am2-delay" style={{color:'#FFFFFF',fontSize:15,fontWeight:'600',paddingHorizontal:6}}>等待 {preferences.am2DelaySeconds} 秒</Text>{button('延长等待',()=>update({am2DelaySeconds:Math.min(60,preferences.am2DelaySeconds+1)}),'am2-delay-plus')}</View>
+      <View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8}}>{button('缩短等待',()=>adjustDelay(-1),'am2-delay-minus')}<Text testID="am2-delay" style={{color:'#FFFFFF',fontSize:15,fontWeight:'600',paddingHorizontal:6}}>等待 {preferences.am2DelaySeconds} 秒</Text>{button('延长等待',()=>adjustDelay(1),'am2-delay-plus')}</View>
       {button(`音量控件：${preferences.am2ShowVolume?'显示':'隐藏'}`,()=>update({am2ShowVolume:!preferences.am2ShowVolume}),'am2-show-volume')}
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
         {onLyricSource&&button('选择歌词来源',onLyricSource)}

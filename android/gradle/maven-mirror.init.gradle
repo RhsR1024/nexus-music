@@ -1,0 +1,51 @@
+// Redirect Maven Central across root and included builds (including
+// @react-native/gradle-plugin and expo-gradle-plugin) to Google's official
+// Maven Central mirror so shared CI runners do not fail with HTTP 429 from
+// repo.maven.apache.org.
+def googleMavenCentral = "https://maven-central.storage-download.googleapis.com/maven2"
+
+def isDefaultMavenCentral = { String url ->
+  url != null && (
+    url.startsWith("https://repo.maven.apache.org/maven2") ||
+    url.startsWith("http://repo.maven.apache.org/maven2") ||
+    url.startsWith("https://repo1.maven.org/maven2") ||
+    url.startsWith("http://repo1.maven.org/maven2")
+  )
+}
+
+def redirectRepositoryHandler = { RepositoryHandler repos ->
+  repos.google {
+    content {
+      includeGroupByRegex("com\\.android.*")
+      includeGroupByRegex("androidx\\..*")
+      includeGroupByRegex("com\\.google\\.android.*")
+    }
+  }
+  repos.maven {
+    name = "GoogleMavenCentralMirror"
+    url = uri(googleMavenCentral)
+    content {
+      excludeGroupByRegex("com\\.android.*")
+      excludeGroupByRegex("androidx\\..*")
+      excludeGroupByRegex("com\\.google\\.android.*")
+    }
+  }
+  repos.all { ArtifactRepository repo ->
+    if (repo instanceof MavenArtifactRepository) {
+      def currentUrl = repo.url?.toString()
+      if (isDefaultMavenCentral(currentUrl)) {
+        repo.setUrl(uri(googleMavenCentral))
+      }
+    }
+  }
+}
+
+gradle.beforeSettings { Settings settings ->
+  redirectRepositoryHandler(settings.pluginManagement.repositories)
+  redirectRepositoryHandler(settings.dependencyResolutionManagement.repositories)
+}
+
+gradle.allprojects { Project proj ->
+  redirectRepositoryHandler(proj.buildscript.repositories)
+  redirectRepositoryHandler(proj.repositories)
+}

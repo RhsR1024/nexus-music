@@ -80,6 +80,9 @@ export class PreferenceStore {
     const limits={lineHeight:[1.1,2],spacing:[0,32],blur:[0,4]} as const;
     return this.mutate(value=>({lyricStyle:{...value.lyricStyle,[field]:Math.max(limits[field][0],Math.min(limits[field][1],Math.round((value.lyricStyle[field]+delta)*100)/100))}}));
   }
+  adjustAm2Delay(delta:number) {
+    return this.mutate(value=>({am2DelaySeconds:Math.max(1,Math.min(60,value.am2DelaySeconds+delta))}));
+  }
   saveEQPreset(name:string) {
     return this.mutate(value=>({eqPresets:normalizePresets([...value.eqPresets.filter(preset=>preset.name!==name.trim()),{name,gains:value.gains,preampDB:value.preampDB}])}));
   }

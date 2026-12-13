@@ -311,6 +311,9 @@ export function LibraryHome({
           <Text numberOfLines={1} style={{color:s.muted,fontSize:11,fontWeight:'500'}}>{metric.label}</Text>
         </View>)}
       </View>
+      {playbackStats.items.length>0&&<View style={{gap:4}}>
+        {playbackStats.items.slice(0,3).map(item=><Text key={JSON.stringify(item.track.origin)} numberOfLines={1} style={[styles.caption,{fontVariant:['tabular-nums']}]}>{item.track.title} · 播放 {item.playCount} 次 · 听歌 {Math.floor(item.listenedMs/60000)}分{Math.floor(item.listenedMs/1000)%60}秒</Text>)}
+      </View>}
       <PlaybackStatistics services={services} triggerTestID="library-open-statistics" triggerLabel="查看完整听歌统计" triggerSubtitle="单曲明细、90 天聆听足迹与时段分布" triggerVariant="compact"/>
     </View>
 

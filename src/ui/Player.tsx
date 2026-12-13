@@ -47,7 +47,7 @@ import {DownloadSubmissionView} from './DownloadSubmission.tsx';
 import {downloadableTrack,type DownloadSubmission} from '../app/downloadSubmission.ts';
 import {normalizeQuality,qualityOrder,type Quality} from '../domain/quality.ts';
 import {Modal,SheetModal} from './AdaptiveModal.tsx';
-import {SafeAreaProvider,SafeAreaView,useSafeAreaInsets} from 'react-native-safe-area-context';
+import {SafeAreaProvider,SafeAreaView,initialWindowMetrics,useSafeAreaInsets} from 'react-native-safe-area-context';
 import type { Services } from '../app/services.ts';
 import type { PlayerLayout } from '../app/preferences.ts';
 import { currentEntry, remove, move } from '../domain/queue.ts';
@@ -58,8 +58,9 @@ function PlayerScroll({classic,scrollable=false,children}:PropsWithChildren<{cla
     ?<View testID="classic-player-scroll" style={[styles.content,{flex:1,paddingTop:12,paddingBottom:12}]}>{children}</View>
     :<ScrollView testID={classic?'classic-player-scroll':undefined} style={{flex:1}} contentContainerStyle={[styles.content,classic&&{paddingTop:12,paddingBottom:20}]} showsVerticalScrollIndicator={false}>{children}</ScrollView>;
   // A full-screen Modal can rotate without rotating its presenting root.
-  // Read the native safe area of this window instead of the root's stale insets.
-  return classic?<SafeAreaProvider style={{flex:1}}><SafeAreaView style={{flex:1}}>{body}</SafeAreaView></SafeAreaProvider>:body;
+  // Seed initialWindowMetrics so classic controls never flash inside the status
+  // bar before the modal window reports its live safe area insets.
+  return classic?<SafeAreaProvider initialMetrics={initialWindowMetrics} style={{flex:1}}><SafeAreaView style={{flex:1}}>{body}</SafeAreaView></SafeAreaProvider>:body;
 }
 
 function time(seconds: number) { return `${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2, '0')}`; }
