@@ -2,6 +2,7 @@
 // Own confirmation coordinator: secrets stay private until a guarded Keychain save.
 import type {MusicAccount,MusicAccounts,MusicSession} from './musicAccounts.ts';
 import {parseQQCookiePayload,qqMusicIdentity,type QQAccountProfileClient} from './qqAccountProfile.ts';
+import {validQQDailyKey} from './qqDaily.ts';
 export interface QQTransferNative {receiveQQTransfer(id:string,code:string):Promise<string>;scanQQTransfer(id:string):Promise<string|null>;cancelQQTransfer(id:string):Promise<void>}
 export type QQTransferStatus='idle'|'scanning'|'connecting'|'verifying'|'confirm'|'saving'|'succeeded'|'cancelled'|'expired'|'failed';
 export interface QQTransferSnapshot {readonly status:QQTransferStatus;readonly generation:number;readonly name?:string;readonly hint?:string;readonly reason?:'camera'|'storage'}
@@ -21,7 +22,7 @@ export class QQAccountTransfer {
   private value:QQTransferSnapshot={status:'idle',generation:0};private readonly listeners=new Set<()=>void>();
   private controller?:AbortController;private attempt?:string;private deadline?:ReturnType<typeof setTimeout>;private unsubscribe?:()=>void;
   private candidate?:{expiresAt:number;username:string;name:string;session:MusicSession;expected:MusicAccount|null};
-  private readonly deps:{native:QQTransferNative;accounts:Pick<MusicAccounts,'getSnapshot'|'subscribe'|'save'>;profile:Pick<QQAccountProfileClient,'fetch'>;hash:(value:string)=>Promise<string>;uuid:()=>string;now?:()=>number};
+  private readonly deps:{native:QQTransferNative;accounts:Pick<MusicAccounts,'getSnapshot'|'subscribe'|'save'>&Partial<Pick<MusicAccounts,'session'>>;profile:Pick<QQAccountProfileClient,'fetch'>;hash:(value:string)=>Promise<string>;uuid:()=>string;now?:()=>number};
   constructor(deps:QQAccountTransfer['deps']){this.deps=deps;}
   getSnapshot=()=>this.value;
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn);};};
@@ -63,7 +64,23 @@ export class QQAccountTransfer {
     // Remove our observer before our own successful publication replaces it.
     this.unsubscribe?.();this.unsubscribe=undefined;this.publish({status:'saving',generation,name:candidate.name,hint:this.value.hint});
     try{
-      await this.deps.accounts.save({platform:'tx',username:candidate.username,label:'QQ 音乐',displayName:candidate.name,...(candidate.expected?.avatar?{avatar:candidate.expected.avatar}:{}),capabilities:[]},candidate.session,controller.signal,candidate.expected);
+      let preservedDailyKey:string|undefined;
+      if(candidate.expected&&this.deps.accounts.session){
+        try{
+          const previous=await this.deps.accounts.session(candidate.expected.id);
+          if(this.controller!==controller||controller.signal.aborted)return;
+          if(previous.qqDailyKeyOwner===candidate.expected.id&&validQQDailyKey(previous.qqDailyKey)){
+            preservedDailyKey=previous.qqDailyKey;
+          }
+        }catch{/* Previous session missing or unreadable; proceed with fresh pairing. */}
+      }
+      const nextSession:MusicSession=preservedDailyKey
+        ?{...candidate.session,qqDailyKey:preservedDailyKey,qqDailyKeyOwner:candidate.expected!.id}
+        :candidate.session;
+      const capabilities=preservedDailyKey
+        ?[...new Set([...(candidate.expected?.capabilities??[]),'daily' as const])]
+        :(candidate.expected?.capabilities.filter(cap=>cap!=='daily')??[]);
+      await this.deps.accounts.save({platform:'tx',username:candidate.username,label:'QQ 音乐',displayName:candidate.name,...(candidate.expected?.avatar?{avatar:candidate.expected.avatar}:{}),capabilities},nextSession,controller.signal,candidate.expected);
       if(this.controller!==controller||controller.signal.aborted)return;
       this.stop();this.publish({status:'succeeded',generation});
     }catch{if(this.controller===controller){this.stop();this.publish({status:'failed',generation,reason:'storage'});}}

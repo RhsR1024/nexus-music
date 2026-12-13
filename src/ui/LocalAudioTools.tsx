@@ -3,11 +3,11 @@ import {Keyboard,Pressable,View} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import {localSortFields,localSortLabels,type LocalSortField,type LocalSortDirection} from '../domain/localAudioSort.ts';
 
 export function LocalAudioTools({query,onQuery,field,direction,onSort}:{query:string;onQuery:(value:string)=>void;field:LocalSortField;direction:LocalSortDirection;onSort:(field:LocalSortField,direction:LocalSortDirection)=>void}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),[expanded,setExpanded]=useState(false);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),[expanded,setExpanded]=useState(false);
   return <View style={{gap:8}}>
     <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
       <View style={{flex:1,flexDirection:'row',alignItems:'center',gap:8,minHeight:40,paddingHorizontal:12,borderRadius:18,backgroundColor:s.inputBg,borderWidth:1,borderColor:s.cardBorder}}>

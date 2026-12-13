@@ -7,9 +7,9 @@ import {Modal} from './AdaptiveModal.tsx';
 import type {Services} from '../app/services.ts';
 import type {QishuiPlaylist} from '../providers/qishui.ts';
 import {useTheme} from './theme.tsx';
-import {controls,sollinTokens} from './tokens.ts';
+import {controls,surfaceTokens} from './tokens.ts';
 export function QishuiImport({services,grouped=false}:{services:Services;grouped?:boolean}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),pending=useRef(new AbortController()),generation=useRef(0),saving=useRef(false);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),pending=useRef(new AbortController()),generation=useRef(0),saving=useRef(false);
   const [open,setOpen]=useState(false),[input,setInput]=useState(''),[title,setTitle]=useState(''),[preview,setPreview]=useState<QishuiPlaylist>(),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
   useEffect(()=>()=>{generation.current++;pending.current.abort();},[]);
   function close(){if(saving.current)return;generation.current++;pending.current.abort();setLoading(false);setOpen(false);}

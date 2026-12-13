@@ -7,7 +7,7 @@ import type {Services} from '../app/services.ts';
 import type {AutoPlaySource,BluetoothLyricsOrder,LyricChineseMode,SystemLyricsPosition} from '../app/preferences.ts';
 import {GainSlider} from './EqualizerGraph.tsx';
 import {useTheme} from './theme.tsx';
-import {controls,radius,sollinTokens,space} from './tokens.ts';
+import {controls,radius,surfaceTokens,space} from './tokens.ts';
 import {sleepCountdown} from '../playback/sleep.ts';
 const NativeRoutePicker=requireNativeView<ViewProps&{tint:string;activeTint:string}>('NexusNative','RoutePicker');
 const NativeDeviceVolume=requireNativeView<ViewProps&{tint:string}>('NexusNative','DeviceVolume');
@@ -18,7 +18,7 @@ const fadeDurations=[300,500,1000,1500,2500] as const;
 const systemLyricPositions:readonly [SystemLyricsPosition,string][]=[['artist','歌手栏'],['title','标题栏']];
 const bluetoothLyricOrders:readonly [BluetoothLyricsOrder,string][]=[['lyric-first','仅歌词'],['artist-first','原信息 · 歌词']];
 export function PlaybackSettings({services}:{services:Services}) {
-  const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance),settings=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot),sleep=useSyncExternalStore(services.playback.sleep.subscribe,services.playback.sleep.getSnapshot);
+  const theme=useTheme(),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance),settings=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot),sleep=useSyncExternalStore(services.playback.sleep.subscribe,services.playback.sleep.getSnapshot);
   const [minutes,setMinutes]=useState('30'),[now,setNow]=useState(Date.now()),[error,setError]=useState('');
   const state=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   useEffect(()=>{if(sleep.mode!=='duration')return;setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[sleep]);

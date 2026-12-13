@@ -9,10 +9,10 @@ import {WebDAVError,type DAVEntry} from '../providers/webdav.ts';
 import {isDAVAudio} from '../providers/webdavMedia.ts';
 import {PlaylistPicker} from './PlaylistPicker.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 type Row={entry:DAVEntry;track?:Track;cover?:string};
 export function WebDAVLibrary({services}:{services:Services}){
-  const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance),accounts=useSyncExternalStore(services.davAccounts.subscribe,services.davAccounts.getSnapshot);
+  const theme=useTheme(),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance),accounts=useSyncExternalStore(services.davAccounts.subscribe,services.davAccounts.getSnapshot);
   const [open,setOpen]=useState(false),[manage,setManage]=useState(false),[accountId,setAccountId]=useState(accounts[0]?.id??''),[path,setPath]=useState('');
   const [rows,setRows]=useState<Row[]>([]),[visible,setVisible]=useState(20),[query,setQuery]=useState(''),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
   const [url,setURL]=useState(''),[username,setUsername]=useState(''),[password,setPassword]=useState(''),[label,setLabel]=useState(''),[adding,setAdding]=useState<readonly Track[]>();

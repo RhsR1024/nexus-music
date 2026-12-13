@@ -397,7 +397,7 @@ export const RADIO_GLOBE_HTML = `<!doctype html>
       '  vec3 albedo = u_hasTex > 0.5 ? texture2D(uEarth, texUV).rgb : vec3(0.08, 0.22, 0.42);',
       '  // Detect ocean vs land directly from NASA Blue Marble chromatic signature',
       '  float oceanMask = smoothstep(0.02, 0.14, albedo.b - max(albedo.r, albedo.g * 0.96));',
-      '  // Rich satellite color boost for crisp Sollin-like globe vibrancy',
+      '  // Rich satellite color boost for crisp globe vibrancy',
       '  albedo = pow(max(albedo, vec3(0.001)), vec3(0.92));',
       '  albedo = mix(albedo * vec3(1.12, 1.08, 1.02), albedo * vec3(0.92, 1.06, 1.24), oceanMask);',
       '  // Subtle drifting translucent cloud wisps',

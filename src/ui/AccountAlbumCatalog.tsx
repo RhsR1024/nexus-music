@@ -11,14 +11,14 @@ import {Discovery} from './Discovery.tsx';
 import {MVDetail,videoDuration} from './MVDetail.tsx';
 import {Text} from './Typography.tsx';
 import {Ionicons} from '@expo/vector-icons';
-import {catalogArtwork,controls,radius,sollinTokens,space,typography} from './tokens.ts';
+import {catalogArtwork,controls,radius,surfaceTokens,space,typography} from './tokens.ts';
 import {useTheme} from './theme.tsx';
 type Props={services:Services;active:boolean;disabled:boolean;onLogin:()=>void};
 type Entry=AccountAlbum|AccountMV;
 export function AccountAlbumCatalog(props:Props){return <AccountCatalog {...props} kind="album"/>;}
 export function AccountMVCatalog(props:Props){return <AccountCatalog {...props} kind="mv"/>;}
 function AccountCatalog({services,active,disabled,onLogin,kind}:Props&{kind:'album'|'mv'}){
- const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance),insets=useSafeAreaInsets(),accounts=useSyncExternalStore(services.musicAccounts.subscribe,services.musicAccounts.getSnapshot),available=accounts.filter(item=>item.platform==='wy');
+ const theme=useTheme(),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance),insets=useSafeAreaInsets(),accounts=useSyncExternalStore(services.musicAccounts.subscribe,services.musicAccounts.getSnapshot),available=accounts.filter(item=>item.platform==='wy');
  const noun=kind==='album'?'专辑':'MV',prefix=kind==='album'?'account-albums':'account-mvs',tid=(suffix:string)=>`${prefix}-${suffix}`;
  const [selected,setSelected]=useState(''),account=available.find(item=>item.id===selected)??available[0];
  const [visible,setVisible]=useState(false),[items,setItems]=useState<readonly Entry[]|null>(null),[detail,setDetail]=useState<Entry|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[loginNeeded,setLoginNeeded]=useState(false);

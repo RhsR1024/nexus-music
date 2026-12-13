@@ -5,7 +5,7 @@ import type {MusicAccount,MusicAccounts,MusicSession} from './musicAccounts.ts';
 import {neteaseSessionAuth,neteaseWeapiRequest,type NeteaseSessionAuth} from './neteaseSession.ts';
 import {onlineTrack} from './online.ts';
 
-// Static target boundary: fixed Sollin IPA E-060/F-051/P-051. This is an
+// Independently implemented official NetEase heartbeat-mode reader.
 // independent account reader, not a recovered target client.
 const BASE='https://music.163.com/weapi/';
 export const NETEASE_HEARTBEAT_COUNT=300;

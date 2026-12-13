@@ -3,7 +3,7 @@ import {Text} from './Typography.tsx';
 import {normalizeQuality,qualityOrder,type Quality} from '../domain/quality.ts';
 import type {Track} from '../domain/track.ts';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 
 const labels:Record<Quality,string>={master:'Master',atmos_plus:'Atmos+',atmos:'Atmos',hires:'Hi-Res',flac24bit:'Hi-Res',flac:'FLAC','320k':'HQ','192k':'HQ','128k':'STD'};
 
@@ -22,7 +22,7 @@ export function bestQualityLabel(track:Track):string|undefined {
 }
 
 export function QualityBadge({track,label,dark=false}:{track?:Track;label?:string;dark?:boolean}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const text=label??(track?bestQualityLabel(track):undefined);
   if(!text)return null;
   const isDark=dark||s.dark;

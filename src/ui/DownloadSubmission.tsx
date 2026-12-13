@@ -7,10 +7,10 @@ import {SheetModal} from './AdaptiveModal.tsx';
 import {DownloadTasks} from './DownloadSettings.tsx';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 
 export function DownloadSubmissionView({services,report,onClose,backLabel='返回歌曲列表'}:{services:Services;report:DownloadSubmission;onClose:()=>void;backLabel?:string}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),counts=(kind:string)=>report.entries.filter(e=>e.disposition===kind).length;
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),counts=(kind:string)=>report.entries.filter(e=>e.disposition===kind).length;
   const okColor=s.dark?'#5EE0A0':'#1D8A56',okBg=s.dark?'rgba(94,224,160,0.14)':'rgba(29,138,86,0.11)';
   const warnBg=s.dark?'rgba(255,107,129,0.13)':'rgba(217,67,85,0.09)';
   const receipt=<View style={[{gap:10,padding:16,borderRadius:20,backgroundColor:s.card,borderWidth:1,borderColor:s.cardBorder},s.cardShadow]}>

@@ -1,6 +1,6 @@
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme,useThemedStyles,type Theme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import {useState,useSyncExternalStore} from 'react';
 import {ActivityIndicator,Alert,Linking,Pressable,ScrollView,StyleSheet,Switch,View} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
@@ -29,7 +29,7 @@ async function downloadScript(url:string){
 type ActionModalMode='menu'|'alias'|'manualUpdate'|'updateDetail';
 
 export function SourceSettings({catalog,health,preferences}:{catalog:SourceCatalog;health:SourceHealth;preferences?:PreferenceStore}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),styles=useThemedStyles(makeStyles);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),styles=useThemedStyles(makeStyles);
   const sources=useSyncExternalStore(catalog.subscribe,catalog.getSnapshot);
   const prefs=useSyncExternalStore(
     preferences?.subscribe ?? (()=>()=>{}),
@@ -190,7 +190,7 @@ export function SourceSettings({catalog,health,preferences}:{catalog:SourceCatal
   const updateBadgeBg=s.dark?'rgba(229,57,53,0.20)':'rgba(229,57,53,0.11)';
 
   return <View style={{gap:12}}>
-    {/* Top header matching Sollin LX source management bar */}
+    {/* Top header for LX source management bar */}
     <View style={styles.headerRow}>
       <View style={{flex:1,minWidth:0,gap:3}}>
         <View style={{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'}}>
@@ -255,7 +255,7 @@ export function SourceSettings({catalog,health,preferences}:{catalog:SourceCatal
       <Pressable accessibilityRole="button" disabled={busy||!selected.length} onPress={()=>Alert.alert('删除所选音源？','仅删除音源配置，歌曲和歌单保留。',[{text:'取消',style:'cancel'},{text:'删除',style:'destructive',onPress:()=>batch('delete')}])} style={[styles.compactChip,{backgroundColor:updateBadgeBg,borderColor:'transparent'},(busy||!selected.length)&&styles.disabled]}><Text style={[styles.compactChipText,{color:updateAlertColor}]}>删除</Text></Pressable>
     </View>}
 
-    {/* Compact Sollin-style source list */}
+    {/* Compact source list */}
     {sources.length===0?<View style={[styles.emptyCard,s.cardShadow]}>
       <Ionicons name="document-text-outline" size={32} color={s.subtle}/>
       <Text style={{color:s.ink,fontSize:15.5,fontWeight:'700'}}>还没有导入 LX 音源</Text>
@@ -419,7 +419,7 @@ export function SourceSettings({catalog,health,preferences}:{catalog:SourceCatal
       </SafeAreaView>
     </SheetModal>
 
-    {/* Sollin-style More Action Sheet (5 capabilities + rollback + update detail) */}
+    {/* Compact More Action Sheet (5 capabilities + rollback + update detail) */}
     <SheetModal allowSwipeDismissal visible={!!actionSource} animationType="slide" onRequestClose={closeMenu}>
       <SafeAreaView style={{flex:1,backgroundColor:s.sheetGradient[0]}} edges={['bottom']}>
         <LinearGradient pointerEvents="none" colors={[...s.sheetGradient]} start={{x:0.15,y:0}} end={{x:0.85,y:1}} style={StyleSheet.absoluteFill}/>
@@ -606,7 +606,7 @@ export function SourceSettings({catalog,health,preferences}:{catalog:SourceCatal
 }
 
 const makeStyles=(theme:Theme)=>{
-  const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   return StyleSheet.create({
     headerRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,paddingHorizontal:2},
     heading:{color:s.ink,fontSize:20,fontWeight:'700',letterSpacing:-0.3},

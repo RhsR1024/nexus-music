@@ -138,6 +138,15 @@ export class AccountFeatureCache {
     return entry;
   }
 
+  async clearKeys(keys: readonly string[]): Promise<void> {
+    let changed = false;
+    for (const k of keys) {
+      if (this.trackEntries.delete(k)) changed = true;
+      if (this.catalogEntries.delete(k)) changed = true;
+    }
+    if (changed) await this.persistIndexOnly();
+  }
+
   async clearForPrefix(prefix: string): Promise<void> {
     let changed = false;
     for (const k of [...this.trackEntries.keys()]) {

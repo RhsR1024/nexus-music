@@ -7,10 +7,10 @@ import type {Services} from '../app/services.ts';
 import {SheetModal} from './AdaptiveModal.tsx';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 
 export function QQAccountTransferCard({services,active,disabled}:{services:Services;active:boolean;disabled:boolean}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const state=useSyncExternalStore(services.qqAccountTransfer.subscribe,services.qqAccountTransfer.getSnapshot);
   const [open,setOpen]=useState(false),[code,setCode]=useState('');
   const busy=['scanning','connecting','verifying','confirm','saving'].includes(state.status);

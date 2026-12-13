@@ -7,7 +7,7 @@ import { currentEntry } from '../domain/queue.ts';
 import type { DlnaDevice } from '../providers/dlna.ts';
 import { Text } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 
 const NativeRoutePicker = requireNativeView<ViewProps & { tint: string; activeTint: string }>('NexusNative', 'RoutePicker');
 
@@ -18,7 +18,7 @@ function fmtTime(sec: number) {
 
 export function CastDeviceSheet({ services, onBack }: { services: Services; onBack?: () => void }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const dlna = useSyncExternalStore(services.dlna.subscribe, services.dlna.getSnapshot);
   const playback = useSyncExternalStore(services.playback.controller.subscribeMeta, services.playback.controller.getMetaSnapshot);
   const preferences = useSyncExternalStore(services.preferences.subscribe, services.preferences.getSnapshot);

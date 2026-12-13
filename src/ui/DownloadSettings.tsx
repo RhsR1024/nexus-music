@@ -13,10 +13,10 @@ import {BatchSelectionBar} from './BatchSelectionBar.tsx';
 import {selectionToggleAll,selectionByListOrder,selectionEnter,selectionNone,selectionToggle,type SelectionModel} from '../domain/selection.ts';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens,space,typography} from './tokens.ts';
+import {surfaceTokens,space,typography} from './tokens.ts';
 
 export function DownloadSettings({services,openTasks}:{services:Services;openTasks:()=>void}){
-  const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance);
+  const theme=useTheme(),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance);
   const preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
   const downloads=useSyncExternalStore(services.offlineDownloads.subscribe,services.offlineDownloads.getSnapshot),preview=downloads.find(item=>item.status==='completed');
   const attachments=useSyncExternalStore(services.managedAttachments.subscribe,services.managedAttachments.getSnapshot);
@@ -99,7 +99,7 @@ export function DownloadSettings({services,openTasks}:{services:Services;openTas
 }
 
 export function DownloadTasks({services,header,focusIds=[]}:{services:Services;header?:ReactNode;focusIds?:readonly string[]}){
-  const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance),[message,setMessage]=useState(''),[exporting,setExporting]=useState(false),exportLock=useRef(false);
+  const theme=useTheme(),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance),[message,setMessage]=useState(''),[exporting,setExporting]=useState(false),exportLock=useRef(false);
   const exportAbort=useRef<AbortController|null>(null),alive=useRef(true);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;exportAbort.current?.abort();};},[]);
   const exportAudio=(id:string)=>{
@@ -113,7 +113,7 @@ export function DownloadTasks({services,header,focusIds=[]}:{services:Services;h
   const destination=useSyncExternalStore(services.downloadDestination.subscribe,services.downloadDestination.getSnapshot);
   const focused=new Set(focusIds),ordered=focusIds.length?[...downloads.filter(item=>focused.has(item.id)),...downloads.filter(item=>!focused.has(item.id))]:downloads;
   const tasks=ordered.filter(item=>item.status!=='completed'),completed=ordered.filter(item=>item.status==='completed');
-  // Sollin E-1300: a page-scoped multi-select over the task list offering
+  // Page-scoped multi-select over the task list offering
   // pause/continue/cancel/retry/remove-records; completed files keep their
   // own delete path and are not part of this selection.
   const [selection,setSelection]=useState<SelectionModel>(selectionNone);

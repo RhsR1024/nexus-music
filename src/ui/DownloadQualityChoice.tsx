@@ -8,10 +8,10 @@ import {fallbackQualities,normalizeQuality,qualityOrder,type Quality} from '../d
 import {Cover} from './Cover.tsx';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 
 export function DownloadQualityChoice({services,track,busy,onBack,onConfirm,backLabel='返回歌曲操作'}:{services:Services;track:Track;busy:boolean;onBack:()=>void;onConfirm:(quality:Quality)=>void;backLabel?:string}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const sources=useSyncExternalStore(services.registry.subscribe,services.registry.getSnapshot),preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
   const platform=track.origin.kind==='online'?track.origin.platform:undefined;
   const declared=new Set(sources.filter(source=>services.registry.isCurrent(source)).flatMap(source=>source.capabilities.filter(c=>c.platform===platform&&c.actions.includes('musicUrl')).flatMap(c=>c.qualities.map(normalizeQuality).filter((q):q is Quality=>q!==undefined))));

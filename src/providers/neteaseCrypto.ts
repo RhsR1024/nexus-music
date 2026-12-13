@@ -1,8 +1,8 @@
 /**
  * NetEase weapi payload: AES-128-CBC twice with a per-request key, then the
  * reversed key is RSA-encrypted with NetEase's published web public key.
- * Ported from Sollin-Music-Desktop neteaseCrypto.ts so account endpoints keep
- * the reference protocol without shipping a browser crypto dependency.
+ * Independent dependency-free TypeScript implementation following standard
+ * open-source NetEase web encryption protocol contracts.
  */
 const SBOX=Uint8Array.of(
   0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,

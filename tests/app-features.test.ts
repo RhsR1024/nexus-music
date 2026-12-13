@@ -129,7 +129,7 @@ test('MultiSourceResolver honors SmartSwitchPolicy per-platform quality, direct1
   assert.deepEqual(calls,[{source:'s1',quality:'320k'},{source:'s1',quality:'128k'}]);
 });
 
-test('Preferences, LyricStyle and BackupSettings validate and preserve new Sollin fields',async()=>{
+test('Preferences, LyricStyle and BackupSettings validate and preserve extended playback fields',async()=>{
   const records=new Map<string,unknown>();
   const repository={
     get:async<T>(k:string)=>structuredClone(records.get(k)) as T|undefined,

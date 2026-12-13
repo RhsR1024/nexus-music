@@ -672,7 +672,7 @@ export function Groove2Player({
       {/* High-DPI Interactive Spiral Vinyl Canvas */}
       <Groove2CanvasStage services={services} doc={doc} offset={offset} playing={playing} assetsJson={assetsJson} canvasLineCount={canvasLines.length} params={params} />
 
-      {/* Bottom 3 quick pills matching Sollin Groove 2 */}
+      {/* Bottom 3 quick pills for Groove 2 controls */}
       <View style={{ paddingHorizontal: 20, gap: 12 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10 }}>
           {pillBtn('放大镜', 'search-outline', params.loupe, () => setParams(p => ({ ...p, loupe: !p.loupe })))}

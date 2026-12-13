@@ -5,7 +5,7 @@ import type {ArtistItem} from '../providers/artists.ts';
 import {Discovery,type DiscoveryTarget} from './Discovery.tsx';
 import {Cover} from './Cover.tsx';
 import {QualityBadge} from './QualityBadge.tsx';
-import {controls,space,catalogArtwork,radius,sollinTokens} from './tokens.ts';
+import {controls,space,catalogArtwork,radius,surfaceTokens} from './tokens.ts';
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme,useThemedStyles,type Theme} from './theme.tsx';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -69,7 +69,7 @@ export function Search({
   bottomInset?:number;
   initialQuery?:string;
 }){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);const styles=useThemedStyles(makeStyles);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);const styles=useThemedStyles(makeStyles);
   const songState = useSyncExternalStore(services.search.subscribe,services.search.getSnapshot);
   const playlistState=useSyncExternalStore(services.playlistSearch.subscribe,services.playlistSearch.getSnapshot);
   const {kind,query,platform}=session;
@@ -91,7 +91,7 @@ export function Search({
   const [editing,setEditing]=useState(false);
 
   const [menuTrack,setMenuTrack]=useState<Track|null>(null);
-  // Batch selection (Sollin capture §4): scope is the loaded collection of one
+  // Batch selection: scope is the loaded collection of one
   // platform group; count shows 已选 N / loaded total.
   const [selection,setSelection]=useState<GroupSelection|null>(null),[picking,setPicking]=useState(false),[busy,setBusy]=useState(false);
   const [downloadReport,setDownloadReport]=useState<DownloadSubmission|null>(null);
@@ -106,7 +106,7 @@ export function Search({
   const suggestions=draft&&draft!==state.query?suggestSearchQueries(history,draft):[];
   const activeGroups=kind==='all'?[songState.groups,playlistState.groups,albumState.groups,artistState.groups,videoState.groups]:[state.groups];
   const emptyResults=!!state.query&&activeGroups.every(groups=>groups.length>0&&groups.every(group=>!group.loading&&!group.error&&group.items.length===0));
-  // Show hot keywords alongside history whenever input is empty (Sollin 299-global-search).
+  // Show hot keywords alongside history whenever input is empty.
   const assistancePlatform:OnlinePlatform|'all'=isOnlinePlatform(platform)?platform:'all';
   const assistanceMode=!draft?'hot':draft&&(editing||draft!==state.query||emptyResults)?'suggest':null;
   useEffect(()=>{
@@ -329,7 +329,7 @@ export function Search({
   return <View style={{gap:2,paddingBottom:bottomInset}}>
     <Text accessibilityRole="header" style={styles.title}>搜索</Text>
 
-    {/* Sollin 299-global-search: borderless soft rounded kind tiles */}
+    {/* Borderless soft rounded kind tiles */}
     <View style={styles.kindRow}>{(['all','song','playlist','album','artist','mv']as const).map(type=>{
       const active=kind===type,label=type==='all'?'全部':kindNames[type];
       return <Pressable key={type} testID={`search-kind-${type}`} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{selected:active}} onPress={()=>selectKind(type)} style={[styles.kindCard,active&&styles.kindCardActive]}>
@@ -338,7 +338,7 @@ export function Search({
       </Pressable>;
     })}</View>
 
-    {/* Strict 3x2 equal-width platform grid (Sollin 299-global-search) */}
+    {/* Strict 3x2 equal-width platform grid */}
     <Text style={styles.subLabel}>音乐平台</Text>
     <View style={styles.platformRows}>
       {platformRows.map((row,rowIndex)=><View key={rowIndex} style={styles.platformRow}>
@@ -433,7 +433,7 @@ export function Search({
       })}
     </View>:null}
 
-    {/* Sollin 303/337: clean frameless song rows with QualityBadge */}
+    {/* Clean frameless song rows with QualityBadge */}
     {kind==='song'&&songState.groups.map(group => {const model=selection?.platform===group.platform?selection.model:selectionNone;const hasItems=group.items.length>0;return <View key={group.platform} style={styles.group}>
       <Text style={styles.heading}>{platformNames[group.platform]}　<Text style={styles.caption}>{group.items.length} 首已载入{group.total!==undefined?` / ${group.total}`:''}</Text></Text>
       {group.items.map((track,index) => {const id=String(index);const selected=selectionHas(model,id);return <View key={`${index}-${trackKey(track.origin)}`} style={styles.trackRow}>
@@ -495,7 +495,7 @@ export function Search({
 }
 
 const makeStyles=(theme:Theme)=>{
-  const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const soft=s.dark?'rgba(255,255,255,0.08)':'rgba(255,255,255,0.46)';
   return StyleSheet.create({
     title:{color:s.ink,fontSize:30,fontWeight:'700',lineHeight:36,letterSpacing:-0.5,marginBottom:12},

@@ -8,11 +8,11 @@ import {AccountPlaylistError,type AccountPlaylist,type AccountPlaylistPreview} f
 import {decodeQQBaseInfoNick} from '../providers/qqAccountProfile.ts';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {space,radius,typography,controls,sollinTokens} from './tokens.ts';
+import {space,radius,typography,controls,surfaceTokens} from './tokens.ts';
 import {SheetModal} from './AdaptiveModal.tsx';
 
 export function AccountPlaylistImport({services,active,disabled,onLogin,platform='wy'}:{services:Services;active:boolean;disabled:boolean;onLogin:()=>void;platform?:'wy'|'tx'|'kg'}){
-  const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance);
+  const theme=useTheme(),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance);
   const accounts=useSyncExternalStore(services.musicAccounts.subscribe,services.musicAccounts.getSnapshot);
   const available=accounts.filter(item=>item.platform===platform);
   const [selected,setSelected]=useState(''),[lists,setLists]=useState<readonly AccountPlaylist[]|null>(null);

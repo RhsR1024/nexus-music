@@ -106,7 +106,7 @@ test('style recommendation rejects duplicate-beyond-limit or pre-cancelled selec
   await assert.rejects(p.styleRecommendations('wy',[{id:'one',name:'one',dimension:'genre'}],controller.signal),{name:'AbortError'});
   assert.equal(calls,0);
 });
-test('NetEase banners parse Sollin /api/v2/banner/get response, classify orpheus/music.163 targets, hydrate missing songs, and ignore non-wy platforms',async()=>{
+test('NetEase banners parse /api/v2/banner/get response, classify orpheus/music.163 targets, hydrate missing songs, and ignore non-wy platforms',async()=>{
   const seenUrls:string[]=[];
   const p=new DiscoveryProvider(sha,async(url,req)=>{
     seenUrls.push(url);

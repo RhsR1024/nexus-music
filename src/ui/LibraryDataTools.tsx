@@ -14,13 +14,13 @@ import {CloudBackup} from './CloudBackup.tsx';
 import {CloudSync} from './CloudSync.tsx';
 import {QishuiImport} from './QishuiImport.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import {PlaybackStatistics} from './PlaybackStatistics.tsx';
 import {StatisticsCloud} from './StatisticsCloud.tsx';
 
 // One implementation shared by the music library and data settings.
 export function LibraryDataTools({services,showStatistics=true}:{services:Services;showStatistics?:boolean}){
-  const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance);
+  const theme=useTheme(),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance);
   const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
 
   async function perform(run:()=>Promise<void>){setBusy(true);setMessage('');try{await run();}catch{setMessage('操作未确认完成，请核对本机数据与文件后重试');}finally{setBusy(false);}}

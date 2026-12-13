@@ -23,9 +23,9 @@ import {BatchSelectionBar,SelectionMark,type BatchAction} from './BatchSelection
 import {selectionNone,selectionEnter,selectionToggle,selectionAll,selectionByListOrder} from '../domain/selection.ts';
 import {useTheme} from './theme.tsx';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {sollinTokens,space,typography} from './tokens.ts';
+import {surfaceTokens,space,typography} from './tokens.ts';
 
-const SOLLIN_PLAY_ALL_BG='#8C4A4F';
+const PLAY_ALL_ACCENT_BG='#8C4A4F';
 
 export function LocalAudioLibrary({
   services,
@@ -37,7 +37,7 @@ export function LocalAudioLibrary({
   bottomInset?:number;
 }){
   const {width}=useWindowDimensions(),insets=useSafeAreaInsets();
-  const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance);
+  const theme=useTheme(),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance);
   const files=useSyncExternalStore(services.localAudio.subscribe,services.localAudio.getSnapshot);
   const localPlaylists=useSyncExternalStore(services.devicePlaylists.subscribe,services.devicePlaylists.getSnapshot);
   const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[query,setQuery]=useState(''),[mode,setMode]=useState<'songs'|'albums'|'artists'|'folders'|'playlists'>('songs'),[group,setGroup]=useState<string|null>(null),[message,setMessage]=useState(''),[adding,setAdding]=useState<readonly Track[]>();
@@ -181,7 +181,7 @@ export function LocalAudioLibrary({
 
   const body=<View style={{flex:1,paddingHorizontal:20,paddingTop:embedded?6:insets.top+10,paddingBottom:embedded?0:insets.bottom+12,backgroundColor:embedded?'transparent':p.background[0],gap:12}}>
     <View style={{flex:1,gap:12}} accessibilityElementsHidden={scanOpen||!!adding} importantForAccessibility={scanOpen||adding?'no-hide-descendants':'auto'}>
-      {/* Sollin 665-id3-all-songs.png: Display header + sleek icon-only top bar controls */}
+      {/* Local library: Display header + sleek icon-only top bar controls */}
       <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10}}>
         <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
           {!embedded&&<Pressable accessibilityRole="button" accessibilityLabel="收起本地音频" onPress={()=>setOpen(false)} style={{width:38,height:38,borderRadius:19,backgroundColor:softSurface,alignItems:'center',justifyContent:'center'}}><Ionicons name="chevron-back" size={20} color={s.ink}/></Pressable>}
@@ -194,7 +194,7 @@ export function LocalAudioLibrary({
         </View>
       </View>
 
-      {/* Sollin 665-id3-all-songs.png: 5-tab icon strip with coral underline indicator */}
+      {/* 5-tab icon strip with coral underline indicator */}
       {!selection.active&&<View style={{flexDirection:'row',borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:s.hairline}}>
         {tabDefs.map(([value,title,icon,a11y])=>{
           const active=mode===value;
@@ -212,10 +212,10 @@ export function LocalAudioLibrary({
       {!selection.active&&files.length>0&&<><LocalAudioTools query={query} onQuery={value=>{setQuery(value);setGroup(null);}} field={sort} direction={direction} onSort={setSort}/>
       {(sort==='modifiedAt'||sort==='addedAt')&&files.some(file=>file[sort]===undefined)&&<Text style={{...typography.caption,color:s.muted}}>旧条目缺少时间记录，排在已知时间之后；不会推测原文件时间。</Text>}</>}
 
-      {/* Sollin 665-id3-all-songs.png: Count label + solid dark rose #8C4A4F 播放全部 capsule */}
+      {/* Count label + solid dark rose #8C4A4F 播放全部 capsule */}
       {mode!=='playlists'&&<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
         <Text testID="local-filter-count" accessibilityLabel={`${shown.length} / ${files.length} 首`} style={{color:s.muted,fontSize:14,fontWeight:'700',fontVariant:['tabular-nums']}}>{shown.length===files.length?`${files.length} 首歌曲`:`${shown.length} / ${files.length} 首`}</Text>
-        {files.length>0&&(mode==='songs'||!!group)&&!selection.active&&<Pressable accessibilityRole="button" accessibilityLabel="播放全部" onPress={()=>services.playTracks(shown.map(file=>file.track),0)} style={{flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:16,paddingVertical:8,borderRadius:18,backgroundColor:SOLLIN_PLAY_ALL_BG}}>
+        {files.length>0&&(mode==='songs'||!!group)&&!selection.active&&<Pressable accessibilityRole="button" accessibilityLabel="播放全部" onPress={()=>services.playTracks(shown.map(file=>file.track),0)} style={{flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:16,paddingVertical:8,borderRadius:18,backgroundColor:PLAY_ALL_ACCENT_BG}}>
           <Ionicons name="play" size={14} color="#FFFFFF"/>
           <Text style={{color:'#FFFFFF',fontSize:13.5,fontWeight:'600'}}>播放全部</Text>
         </Pressable>}
@@ -266,7 +266,7 @@ export function LocalAudioLibrary({
         <Ionicons name="musical-notes-outline" size={56} color={s.subtle}/>
         <Text style={{color:s.ink,fontSize:18,fontWeight:'700'}}>还没有本地歌曲</Text>
         <Text style={{color:s.muted,fontSize:12,textAlign:'center',lineHeight:19,paddingHorizontal:18}}>支持 MP3、FLAC、AAC、M4A、WAV、AIFF，可导入文件或配置扫描文件夹。</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="从文件导入音频" disabled={busy} onPress={()=>{void importFiles();}} style={{width:'78%',minHeight:48,borderRadius:24,backgroundColor:SOLLIN_PLAY_ALL_BG,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,opacity:busy?.45:1}}><Ionicons name="add-circle-outline" size={18} color="#FFFFFF"/><Text style={{color:'#FFFFFF',fontSize:15,fontWeight:'600'}}>导入音频文件</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="从文件导入音频" disabled={busy} onPress={()=>{void importFiles();}} style={{width:'78%',minHeight:48,borderRadius:24,backgroundColor:PLAY_ALL_ACCENT_BG,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,opacity:busy?.45:1}}><Ionicons name="add-circle-outline" size={18} color="#FFFFFF"/><Text style={{color:'#FFFFFF',fontSize:15,fontWeight:'600'}}>导入音频文件</Text></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="添加扫描文件夹" disabled={busy} onPress={()=>setScanOpen(true)} style={{width:'78%',minHeight:48,borderRadius:24,backgroundColor:softSurface,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,opacity:busy?.45:1}}><Ionicons name="folder-open-outline" size={18} color={s.ink}/><Text style={{color:s.ink,fontSize:15,fontWeight:'600'}}>文件夹与扫描</Text></Pressable>
       </View>:<>{group&&<View style={{alignSelf:'flex-start'}}>{button(`返回${mode==='albums'?'专辑':mode==='folders'?'文件夹':'艺术家'}`,()=>setGroup(null))}</View>}
       {mode==='songs'||group?<View style={{flex:1,position:'relative'}}>

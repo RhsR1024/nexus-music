@@ -19,7 +19,7 @@ import {SheetModal} from './AdaptiveModal.tsx';
 import {Cover} from './Cover.tsx';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {controls,radius,sollinTokens,space} from './tokens.ts';
+import {controls,radius,surfaceTokens,space} from './tokens.ts';
 
 export function StyleRecommendationSheet({
   services,
@@ -32,7 +32,7 @@ export function StyleRecommendationSheet({
   onClose:()=>void;
   onOpenPlaylist:(playlist:BrowseItem)=>void;
 }){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),{width}=useWindowDimensions();
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),{width}=useWindowDimensions();
   const [dimension,setDimension]=useState<StyleDimensionId>('genre');
   const [tags,setTags]=useState<readonly StyleTag[]>([]);
   const [selected,setSelected]=useState<readonly StyleTag[]>([]);

@@ -139,7 +139,7 @@ export function createPlaybackSession(resolver: MediaResolver, preferences: Pref
     }
     void controller.play(queue);
   };
-  // Sollin E-1272 reference behaviour: while the user wants to play, a track
+  // Auto-advance behaviour: while the user wants to play, a track
   // whose resolution fails skips to the next entry along the same repeat and
   // shuffle path, up to a bounded run before surfacing the failure.
   let skipFailures = 0;

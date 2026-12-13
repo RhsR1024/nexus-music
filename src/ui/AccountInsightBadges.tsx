@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { formatExpireDate, type AccountInsight } from '../providers/accountInsights.ts';
 import { Text } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 
 function formatNumber(n: number): string {
   return n.toLocaleString('en-US');
@@ -19,7 +19,7 @@ export function MembershipPill({
   testID?: string;
 }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
 
   if (loading && (!insight || insight.membership === 'unknown')) {
     return (
@@ -84,7 +84,7 @@ export function AccountStatsStrip({
   inline?: boolean;
 }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
 
   const isNetease = insight?.platform === 'wy';
   const playlistCount = insight?.playlistCount ?? extraPlaylistCount;

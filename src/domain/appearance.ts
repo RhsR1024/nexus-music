@@ -92,7 +92,7 @@ export function appearancePalette(mode:'light'|'dark',options:AppearanceOptions,
     glass:dark?'rgba(41,33,46,0.75)':'rgba(255,249,245,0.72)',selected:withAlpha(selected,cardAlpha)};
 }
 
-// Original bounded tint mapping, not a recovered Sollin palette algorithm.
+// Original bounded tint mapping for dynamic cover-based appearance themes.
 // Keep theme luminance predictable for semantic text and controls.
 export function coverThemeGradient(color:string,mode:'light'|'dark'):readonly[string,string,string]{
   const rgb=/^#[0-9a-f]{6}$/i.test(color)?[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)):[82,104,120];
@@ -109,7 +109,7 @@ export function darkenCoverColor(color:string):string {
 }
 
 // The tape shell is an original user-requested treatment, not a recovered
-// Sollin asset. Keep its outer footprint identical to the existing square
+// bundled icon asset. Keep its outer footprint identical to the existing square
 // artwork viewport so changing the option never moves playback controls.
 export function tapeCoverLayout(size:number,radius:number){
   const side=Math.max(1,size),shellRadius=Math.max(0,Math.min(radius,side/2));

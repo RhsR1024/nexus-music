@@ -5,7 +5,7 @@ import {
   selectionHas,selectionCount,selectionByTapOrder,selectionByListOrder,
 } from '../src/domain/selection.ts';
 
-// Sollin §4 contract: 已选 N / 总数 counts against the loaded collection, and the
+// Multi-select contract: 已选 N / 总数 counts against the loaded collection, and the
 // two action families read different orders (favorite = tap order, play-next =
 // list order). The model must keep both observable.
 

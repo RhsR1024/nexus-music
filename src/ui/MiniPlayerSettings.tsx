@@ -5,12 +5,12 @@ import type {Services} from '../app/services.ts';
 import {miniActionLabels,miniPlayerDefaults,type MiniAction} from '../domain/miniPlayer.ts';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 const actionIcons:Record<MiniAction,React.ComponentProps<typeof Ionicons>['name']>={
   previous:'play-back',toggle:'pause',next:'play-forward',favorite:'heart',queue:'list',
 };
 export function MiniPlayerSettings({services}:{services:Services}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const value=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot),[error,setError]=useState('');
   const save=(action:()=>Promise<void>)=>{setError('');void action().catch(()=>setError('设置未保存：需保留播放暂停，最多四个按钮；请检查后重试。'));};
   return <View style={{gap:14,paddingVertical:10}}>

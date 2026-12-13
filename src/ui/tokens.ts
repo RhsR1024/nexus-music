@@ -1,8 +1,8 @@
 import type {TextStyle} from 'react-native';
 import {controlColor,type AppearanceOptions} from '../domain/appearance.ts';
 
-// Measured from the 1290x2796 (430x932pt) Sollin reference captures in
-// resource/reference-ui. Values are points, not device pixels.
+// Measured on 1290x2796 (430x932pt) mobile reference layouts inspired by
+// open-source music players. Values are points, not device pixels.
 export const space = {xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, page: 31, section: 44} as const;
 
 export const radius = {deck: 10, sm: 8, md: 12, lg: 16, xl: 20, xxl: 22, sheet: 28, full: 9999} as const;
@@ -118,9 +118,9 @@ export const classicSkipIcon = {size:23.58,lineHeight:28,triangleWidth:13,gap:2,
 // Paper progress thumb: compact downward shadow; the 12pt entity is unchanged.
 export const paperProgressShadow = {shadowColor:'#4A2325',shadowOpacity:.28,shadowRadius:2.5,shadowOffset:{width:0,height:1.5}} as const;
 
-// Shared Sollin frosted-glass surface tokens across tabs, cards, sheets, and switches.
-// Keeps 4855/4856 (which read settingsSheet directly) untouched.
-export function sollinTokens(mode:'light'|'dark',accent:string,appearance?:Pick<AppearanceOptions,'cardOpacity'>){
+// Shared frosted-glass surface tokens across tabs, cards, sheets, and switches.
+// Keeps appearance sheets (which read settingsSheet directly) untouched.
+export function surfaceTokens(mode:'light'|'dark',accent:string,appearance?:Pick<AppearanceOptions,'cardOpacity'>){
   const dark=mode==='dark';
   const opacity=appearance?Math.max(0,Math.min(1,appearance.cardOpacity)):1;
   const cardAlpha=dark?Math.max(0.05,0.08*opacity+0.03):Math.max(0.22,0.46*opacity);

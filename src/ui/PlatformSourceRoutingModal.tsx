@@ -18,7 +18,7 @@ import { SheetModal } from './AdaptiveModal.tsx';
 import { PlatformLogo } from './PlatformLogo.tsx';
 import { Text } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 
 export const ALL_MUSIC_PLATFORM_ITEMS: readonly {
   readonly id: MusicPlatform;
@@ -70,7 +70,7 @@ export function PlatformSourceRoutingModal({
   onClose: () => void;
 }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const sources = useSyncExternalStore(catalog.subscribe, catalog.getSnapshot);
   const prefs = useSyncExternalStore(preferences.subscribe, preferences.getSnapshot);
   const [platform, setPlatform] = useState<MusicPlatform>(initialPlatform);

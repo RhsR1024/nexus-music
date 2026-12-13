@@ -7,7 +7,7 @@ import type {Services} from '../app/services.ts';
 import type {Track} from '../domain/track.ts';
 import {trackRows,viewTrackRows,selectedTrackRows,type TrackRow,type TrackSort} from '../domain/trackList.ts';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import {PlaylistPicker} from './PlaylistPicker.tsx';
 import {MatchModal} from './MatchModal.tsx';
 import {Cover} from './Cover.tsx';
@@ -19,7 +19,7 @@ import {DownloadSubmissionView} from './DownloadSubmission.tsx';
 import type {DownloadSubmission} from '../app/downloadSubmission.ts';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 export function TrackListModal({services,tracks,entryIds,title,coverUrl,visible,onClose,playlistId,kind}:{services:Services;tracks:readonly Track[];entryIds?:readonly string[];title:string;coverUrl?:string;visible:boolean;onClose:()=>void;playlistId?:string;kind:'favorites'|'history'|'playlist'}){
-  const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance),[selected,setSelected]=useState<ReadonlySet<string>>(new Set()),[adding,setAdding]=useState<readonly Track[]>([]),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+  const theme=useTheme(),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance),[selected,setSelected]=useState<ReadonlySet<string>>(new Set()),[adding,setAdding]=useState<readonly Track[]>([]),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
   const insets=useSafeAreaInsets();
   const [query,setQuery]=useState(''),[sort,setSort]=useState<TrackSort>('original'),[matching,setMatching]=useState<Track|null>(null);
   const [menu,setMenu]=useState<Track|null>(null),[downloadReport,setDownloadReport]=useState<DownloadSubmission|null>(null);

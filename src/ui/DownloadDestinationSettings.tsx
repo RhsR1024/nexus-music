@@ -4,10 +4,10 @@ import {Ionicons} from '@expo/vector-icons';
 import type {Services} from '../app/services.ts';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 
 export function DownloadDestinationSettings({services}:{services:Services}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),state=useSyncExternalStore(services.downloadDestination.subscribe,services.downloadDestination.getSnapshot),jobs=useSyncExternalStore(services.downloadDelivery.subscribe,services.downloadDelivery.getSnapshot),[message,setMessage]=useState('');
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),state=useSyncExternalStore(services.downloadDestination.subscribe,services.downloadDestination.getSnapshot),jobs=useSyncExternalStore(services.downloadDelivery.subscribe,services.downloadDelivery.getSnapshot),[message,setMessage]=useState('');
   const busy=state.busy||jobs.some(job=>job.state==='copying');
   const action=(run:()=>Promise<unknown>)=>{setMessage('');void run().catch(()=>setMessage('目录未更改，请重试；原音频保留'));};
   const pill=(id:string,label:string,run:()=>void,primary=false)=>(

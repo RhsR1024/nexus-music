@@ -3,7 +3,7 @@ import type {LyricDocument,LyricLine,LyricWord} from './parser.ts';
 export interface StageGroup {readonly id:string;readonly line:LyricLine;readonly onsetMs:number}
 export interface StageLine {readonly sourceIndex:number;readonly startMs:number;readonly endMs:number;readonly groups:readonly StageGroup[]}
 const maxTime=86400000;
-// A presentation budget, not an assertion that all Sollin splitting rules match.
+// A presentation budget for balanced multi-line stage lyric wrapping.
 // Keeping a word whole preserves its real timing and Unicode clusters on Hermes.
 function characterCount(text:string):number {return Array.from(text).length;}
 function joinedCluster(left:string,right:string):boolean {

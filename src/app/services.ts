@@ -170,8 +170,8 @@ export async function createServices(options:{onlineHTTP?:HTTPClient;onlineTextH
   await Font.loadAsync({CupertinoIcons:require('../../assets/fonts/CupertinoIcons.ttf')});
   const library=new LibraryStore(repository,Crypto.randomUUID,Date.now,libraryMutations,()=>preferences.getSnapshot().playlistAddPosition);await restore('library.v1','音乐库',()=>library.restore());
   const playbackStats=new PlaybackStatsStore(repository,Date.now,libraryMutations,Crypto.randomUUID);await restore('playbackStats.v1','播放统计',()=>playbackStats.restore());
-  // Recommendations are derived from local library/statistics only. No Sollin
-  // account, private endpoint, or remote recommendation protocol is involved.
+  // Recommendations are derived from local library/statistics only; no remote
+  // private recommendation endpoint is invoked here.
   const recommendations=new LocalRecommendationStore(library,playbackStats,Date.now);
   const qqDailyClient=new QQDailyClient({http:options.onlineHTTP??requestJSON});
   const qqDailyAuthorization=new QQDailyAuthorization({native:loadNativeMusicAuth(),accounts:musicAccounts,profile:qqProfile,daily:qqDailyClient,hash,uuid:Crypto.randomUUID});
@@ -233,6 +233,25 @@ export async function createServices(options:{onlineHTTP?:HTTPClient;onlineTextH
   const bodianQrPhoto=new KugouQrPhoto({login:bodianQrLogin,native:loginQrPhotoNative,uuid:Crypto.randomUUID});
   const accountFeatureCache=new AccountFeatureCache(repository);
   await restore('accountFeature.cache.v1','账号歌单缓存',()=>accountFeatureCache.restore());
+  let prevMusicAccounts=new Map(musicAccounts.getSnapshot().map(item=>[item.id,item.updatedAt]));
+  musicAccounts.subscribe(()=>{
+    const current=musicAccounts.getSnapshot();
+    const nextMap=new Map(current.map(item=>[item.id,item.updatedAt]));
+    for(const [id,prevUpdatedAt] of prevMusicAccounts){
+      const nextUpdatedAt=nextMap.get(id);
+      if(nextUpdatedAt===undefined){
+        void accountFeatureCache.clearForPrefix(`${id}:`).catch(()=>{});
+      }else if(nextUpdatedAt!==prevUpdatedAt){
+        void accountFeatureCache.clearKeys([`${id}:tx_daily`,`${id}:tx_radar`,`${id}:tx_guess_like`,`${id}:wy_daily`,`${id}:kg_daily`,`${id}:kg_fm`,`${id}:kg_recent`]).catch(()=>{});
+      }
+    }
+    for(const [id] of nextMap){
+      if(!prevMusicAccounts.has(id)){
+        void accountFeatureCache.clearKeys([`${id}:tx_daily`,`${id}:tx_radar`,`${id}:tx_guess_like`,`${id}:wy_daily`,`${id}:kg_daily`,`${id}:kg_fm`,`${id}:kg_recent`]).catch(()=>{});
+      }
+    }
+    prevMusicAccounts=nextMap;
+  });
   const accountInsights=new AccountInsightsStore({
     repository,
     http:options.onlineHTTP??requestJSON,
@@ -244,7 +263,7 @@ export async function createServices(options:{onlineHTTP?:HTTPClient;onlineTextH
     bodianAccount,
   });
   await restore('accountInsights.v1','账号会员与统计信息',()=>accountInsights.restore(),ACCOUNT_INSIGHTS_VERSION);
-  const accountDiscovery=new AccountDiscoveryClient({http:options.onlineHTTP??requestJSON,sha1:value=>Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA1,value),accounts:musicAccounts,neteaseProfile});
+  const accountDiscovery=new AccountDiscoveryClient({http:options.onlineHTTP??requestJSON,sha1:value=>Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA1,value),md5:value=>Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.MD5,value),accounts:musicAccounts,neteaseProfile});
   const radioApi=new GlobalRadioApi({http:options.onlineHTTP});
   const radioStore=new GlobalRadioStore(repository);
   await restore('radio.v1','全球电台',()=>radioStore.restore());

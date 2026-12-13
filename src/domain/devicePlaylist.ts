@@ -1,6 +1,6 @@
 import { validateTrack, type Track } from './track.ts';
 
-// Device-only playlists (Sollin E-1247–E-1251): a playlist domain that never
+// Device-only playlists: a local playlist domain that never
 // joins the music-library JSON sync domain. The default "我喜欢的" playlist is
 // always present and cannot be deleted. Callers mint entry ids.
 export interface DevicePlaylistEntry { id: string; track: Track }

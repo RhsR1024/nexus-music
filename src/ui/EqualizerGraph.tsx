@@ -3,10 +3,10 @@ import {useRef,useState} from 'react';
 import {StyleSheet, View, useWindowDimensions, type GestureResponderEvent} from 'react-native';
 import {dbAtY,eqFrequencies} from '../domain/equalizer.ts';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 const db = (value:number)=>`${value>0?'+':''}${value.toFixed(1)} dB`;
 export function GainSlider({value,onChange,label,testID,format=db,showBounds=false,inline=false,accessibilityLabel,dark=false}:{value:number;onChange:(value:number)=>void;label:string;testID?:string;format?:(value:number)=>string;showBounds?:boolean;inline?:boolean;accessibilityLabel?:string;dark?:boolean}) {
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),width=useRef(1),pending=useRef<number|null>(null),[preview,setPreview]=useState<number|null>(null);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),width=useRef(1),pending=useRef<number|null>(null),[preview,setPreview]=useState<number|null>(null);
   const {fontScale}=useWindowDimensions(),compactInline=inline&&!showBounds&&fontScale<=1.4;
   const labelColor=dark?'#FFFFFF':s.ink,valueColor=dark?'rgba(255,255,255,0.88)':s.control,trackColor=dark?'rgba(255,255,255,0.22)':s.dark?'rgba(255,255,255,0.16)':'rgba(42,36,31,0.12)',fillColor=dark?'#FFFFFF':s.control;
   const move=(event:GestureResponderEvent)=>{const next=Math.round(Math.max(-12,Math.min(12,event.nativeEvent.locationX/width.current*24-12))*10)/10;pending.current=next;setPreview(next);};
@@ -35,7 +35,7 @@ export function GainSlider({value,onChange,label,testID,format=db,showBounds=fal
   </View>;
 }
 export function EqualizerGraph({gains,onChange}:{gains:readonly number[];onChange:(gains:readonly number[])=>void}) {
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),[width,setWidth]=useState(1),[selected,setSelected]=useState(0),[draft,setDraft]=useState<readonly number[]|null>(null),pending=useRef<readonly number[]|null>(null),band=useRef(0);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),[width,setWidth]=useState(1),[selected,setSelected]=useState(0),[draft,setDraft]=useState<readonly number[]|null>(null),pending=useRef<readonly number[]|null>(null),band=useRef(0);
   const height=176,shown=draft??gains,x=(i:number)=>i*(width-20)/9+10,y=(gain:number)=>(12-gain)/24*height;
   const preview=(event:GestureResponderEvent,choose=false)=>{
     if(choose){band.current=Math.max(0,Math.min(9,Math.round((event.nativeEvent.locationX-10)/(Math.max(1,width-20))*9)));setSelected(band.current);}

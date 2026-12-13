@@ -6,7 +6,7 @@ import {ThemeContext,useAppearance} from './src/ui/theme.tsx';
 import {AmbientBackground,GlassSurface} from './src/ui/Materials.tsx';
 import {SettingsScreen,type SettingsPage} from './src/ui/SettingsScreen.tsx';
 import {LocalAudioLibrary} from './src/ui/LocalAudioLibrary.tsx';
-import {sollinTokens} from './src/ui/tokens.ts';
+import {surfaceTokens} from './src/ui/tokens.ts';
 import {defaults} from './src/app/preferences.ts';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {getServices,type Services} from './src/app/services';
@@ -73,7 +73,7 @@ function MusicApp({initialize,initialSettingsPage}:ApplicationProps){
     }
     if(state.queue.currentId)void services.playback.controller.play();
   },[services]);
-  const theme=useAppearance(services?.preferences,services?.coverTheme),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance);
+  const theme=useAppearance(services?.preferences,services?.coverTheme),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance);
   const navStyle=preferences.navigationStyle;
   const activePillBg=s.dark?'rgba(255,255,255,0.14)':'rgba(255,255,255,0.74)';
   const text={color:s.ink},caption={color:s.muted};

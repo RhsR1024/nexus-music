@@ -14,7 +14,7 @@ import {DownloadSubmissionModal} from './DownloadSubmission.tsx';
 import {PlaylistPicker} from './PlaylistPicker.tsx';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 
 /** Read-only platform list. Playback always replaces the authoritative queue
  * with the exact platform order visible here; no local collection is mutated. */
@@ -29,7 +29,7 @@ export function AccountTrackListModal({services,tracks,title,subtitle,note,visib
   prefix:string;
   selectionEnabled?:boolean;
 }){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),insets=useSafeAreaInsets(),[message,setMessage]=useState('');
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),insets=useSafeAreaInsets(),[message,setMessage]=useState('');
   const [selection,setSelection]=useState<SelectionModel>(selectionNone),[picking,setPicking]=useState(false),[busy,setBusy]=useState(false),[downloadReport,setDownloadReport]=useState<DownloadSubmission|null>(null);
   const rowKeys=useMemo(()=>tracks.map((track,index)=>`${trackKey(track.origin)}-${index}`),[tracks]);
   const rows=useMemo(()=>tracks.map((track,index)=>({track,key:rowKeys[index]!})),[rowKeys,tracks]);

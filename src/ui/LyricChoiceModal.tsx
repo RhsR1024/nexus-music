@@ -11,12 +11,12 @@ import type {MatchCandidate} from '../providers/crossPlatformMatcher.ts';
 import type {LyricResult} from '../lyrics/normalize.ts';
 import type {LyricChoice} from '../storage/library.ts';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 
 export const lyricPlatformLabel=(track:Track)=>track.origin.kind==='online'?{wy:'网易云',tx:'QQ音乐',kw:'酷我',kg:'酷狗',mg:'咪咕'}[track.origin.platform]:'原歌词';
 
 export function LyricChoiceModal({services,track,onClose,inline=false}:{services:Services;track:Track|null;onClose:()=>void;inline?:boolean}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const request=useRef(new AbortController()),lifetime=useRef(new AbortController()),serial=useRef(0);
   const list=useRef<FlatList<MatchCandidate>>(null);
   const privateSearchAllowed=useRef(false);

@@ -3,11 +3,11 @@ import {Pressable,View} from 'react-native';
 import type {EQPreset} from '../domain/equalizer.ts';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 
 // A diagram of the ten control values, not a measured filter response.
 function PresetCurve({gains,compact}:{gains:readonly number[];compact:boolean}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),width=compact?38:46,height=22;
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),width=compact?38:46,height=22;
   const x=(i:number)=>i*width/9,y=(gain:number)=>(12-gain)/24*height;
   return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{width,height}}>
     {gains.slice(0,9).map((gain,i)=>{
@@ -18,7 +18,7 @@ function PresetCurve({gains,compact}:{gains:readonly number[];compact:boolean}){
 }
 
 export function EQPresetCard({preset,gains,preampDB,onPress,testID}:{preset:EQPreset;gains:readonly number[];preampDB:number;onPress:()=>void;testID?:string}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),[width,setWidth]=useState(0);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),[width,setWidth]=useState(0);
   const selected=preset.preampDB===preampDB&&preset.gains.length===gains.length&&preset.gains.every((gain,i)=>gain===gains[i]);
   const [axReady,setAxReady]=useState(!selected);
   const axTimer=useRef<ReturnType<typeof setTimeout>|null>(null);

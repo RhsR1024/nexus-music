@@ -6,7 +6,7 @@ import {currentEntry} from '../domain/queue.ts';
 import type {PlaybackTraceEvent, PlaybackTraceRun, PlaybackTraceStage} from '../playback/diagnostics.ts';
 import {formatPlaybackDiagnosticsReport} from '../playback/diagnostics.ts';
 import {useTheme,type Theme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import {Text} from './Typography.tsx';
 
 const stageLabels:Record<PlaybackTraceStage,string>={resolution:'解析',offline:'离线',match:'匹配',source:'选源',cache:'缓存',native:'解码'};
@@ -18,7 +18,7 @@ function elapsed(run:PlaybackTraceRun,event:PlaybackTraceEvent){
 }
 
 export function PlaybackDiagnostics({services}:{services:Services}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),styles=makeStyles(theme);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),styles=makeStyles(theme);
   const state=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   const entry=currentEntry(state.queue),runs=state.diagnostics.slice(-6).reverse();
   const [shareError,setShareError]=useState('');
@@ -72,7 +72,7 @@ export function PlaybackDiagnostics({services}:{services:Services}){
 }
 
 const makeStyles=(theme:Theme)=>{
-  const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   return StyleSheet.create({
     root:{gap:14},
     title:{fontSize:25,lineHeight:31,fontWeight:'700',letterSpacing:-0.3,color:s.ink},

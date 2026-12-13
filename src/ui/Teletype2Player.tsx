@@ -607,7 +607,7 @@ export function Teletype2Player({
         </View>}
       </Modal>
 
-      {/* Perforated Paper-Tape Queue Sheet (Sollin Screenshot 7) */}
+      {/* Perforated Paper-Tape Queue Sheet */}
       <Modal visible={queueOpen} animationType="slide" transparent onRequestClose={() => setQueueOpen(false)}>
         {queueOpen && <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.56)' }}>
           <View style={{ height: '74%', backgroundColor: '#F4ECDA', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 18, paddingTop: 14, paddingBottom: Math.max(insets.bottom + 14, 22) }}>

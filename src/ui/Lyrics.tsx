@@ -18,7 +18,7 @@ import {lyricSignature} from '../domain/matching.ts';
 import {LyricChoiceModal,lyricPlatformLabel} from './LyricChoiceModal.tsx';
 import {lyricOffset} from '../lyrics/settings.ts';
 import {NativeLyricLine} from './NativeLyricLine.tsx';
-import {classicInk,classicLyricRow,sollinTokens} from './tokens.ts';
+import {classicInk,classicLyricRow,surfaceTokens} from './tokens.ts';
 import type {LyricChineseMode,StageStyle} from '../app/preferences.ts';
 import {SharedRequests} from '../lyrics/sharedRequests.ts';
 const inactiveLyric=(line:LyricLine):LyricLine=>({...line,words:line.words?.some(word=>word.ruby?.trim()||word.rubyAfter?.trim())?line.words.map(word=>({...word,startMs:86400000,endMs:86400000})):undefined,timedCues:undefined});
@@ -37,7 +37,7 @@ function convertDocument(doc:LyricDocument|undefined,mode:LyricChineseMode):Lyri
   };
 }
 export function Lyrics({services,track,font,presentation,visibleLines,chrome=true,chromeOnly=false,openRequest=0}:{services:Services;track:Track;font?:string;presentation?:'am'|'immersive'|'photo'|'stage'|'am2'|'wave'|'classicFull';visibleLines?:number;chrome?:boolean;chromeOnly?:boolean;openRequest?:number}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const state=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   const preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
   useSyncExternalStore(services.library.subscribe,services.library.getSnapshot);

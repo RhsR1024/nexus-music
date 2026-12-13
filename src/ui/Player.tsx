@@ -24,7 +24,7 @@ import {PlaylistPicker} from './PlaylistPicker.tsx';
 import type {Track} from '../domain/track.ts';
 import {QueuePanel,QueueView} from './QueueView.tsx';
 import {useTheme,useThemedStyles,type Theme} from './theme.tsx';
-import {classicArtworkLayout,classicBlushBackground,classicInk,classicLyricLayout,classicMetadataLayout,classicSkipIcon,paper,sollinTokens} from './tokens.ts';
+import {classicArtworkLayout,classicBlushBackground,classicInk,classicLyricLayout,classicMetadataLayout,classicSkipIcon,paper,surfaceTokens} from './tokens.ts';
 import { ClassicLyrics,ClassicLyricChrome,Lyrics } from './Lyrics.tsx';
 import { PlayModeButton } from './PlayModeButton.tsx';
 import { QualityPickerSheet,QualityPill,qualityBadgeText } from './QualityPickerSheet.tsx';
@@ -66,7 +66,7 @@ function PlayerScroll({classic,scrollable=false,children}:PropsWithChildren<{cla
 function time(seconds: number) { return `${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2, '0')}`; }
 
 function Spectrum({ services }: { services: Services }) {
-  const theme=useTheme();const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme();const s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const state = useSyncExternalStore(services.playback.spectrum.subscribe, services.playback.spectrum.getSnapshot);
   const playback=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   return <View style={{borderRadius:18,padding:14,backgroundColor:s.card,borderWidth:1,borderColor:s.cardBorder,gap:10}}>
@@ -79,7 +79,7 @@ function Spectrum({ services }: { services: Services }) {
 }
 
 function DetailPlaybackControls({ services, toggle, onOpenRate, onOpenSleep, button }: { services: Services; toggle: () => void; onOpenRate: () => void; onOpenSleep: () => void; button: (label: string, action: () => void, primary?: boolean) => React.ReactNode }) {
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const controller=services.playback.controller;
   const state=useSyncExternalStore(controller.subscribe,controller.getSnapshot);
   const preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
@@ -111,7 +111,7 @@ function DetailPlaybackControls({ services, toggle, onOpenRate, onOpenSleep, but
 }
 
 export function Player({ services, fused=false, barVariant='liquid', onSearchArtist }: { services: Services; fused?: boolean; barVariant?: 'liquid'|'frosted'|'acrylic'; onSearchArtist?: (artist: string) => void }) {
-  const theme=useTheme();const styles=useThemedStyles(makeStyles);const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme();const styles=useThemedStyles(makeStyles);const s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const {width,height,fontScale}=useWindowDimensions(),landscape=width>height,insets=useSafeAreaInsets();
   const { controller } = services.playback;
   const state = useSyncExternalStore(controller.subscribeMeta, controller.getMetaSnapshot);

@@ -10,7 +10,7 @@ import type {Services} from '../app/services.ts';
 import {accentColors,appearanceDefaults,glassLevelLabels,glassLevels,themeBackground,themeSwatchBackground,visualThemeLabels as themeLabels,visualThemes,type Accent,type VisualTheme} from '../domain/appearance.ts';
 import {useTheme} from './theme.tsx';
 import {useVisualAssets} from './VisualBackground.tsx';
-import {settingsInk,settingsLegend,settingsMuted,settingsSheet,sollinTokens,themeChoiceLayout as chips} from './tokens.ts';
+import {settingsInk,settingsLegend,settingsMuted,settingsSheet,surfaceTokens,themeChoiceLayout as chips} from './tokens.ts';
 const styleLabels:Record<'gradient'|'solid'|'image',string>={gradient:'渐变',solid:'纯色',image:'图片'};
 const segmentIconSize={solid:16.4,gradient:15.1,image:16.4} as const;
 const segmentGlyphFontSize=16.4;
@@ -41,7 +41,7 @@ export function AppearanceSettings({services,section:page,onStyleSaved,accentFie
     catch{setError('播放界面未保存，请重试；之前的设置已保留。');}
     finally{savingStyle.current=false;setStyleBusy(false);}
   };
-  const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const section=(title:string,children:React.ReactNode)=><View style={{gap:12,paddingVertical:10}}><Text style={{fontSize:13,fontWeight:'500',color:s.muted,marginLeft:4}}>{title}</Text>{children}</View>;
   const choice=(id:string,label:string,selected:boolean,onPress:()=>void,disabled=false,last=false)=><Pressable key={id} testID={id} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{selected,disabled}} disabled={disabled} onPress={onPress} style={{minHeight:54,paddingHorizontal:16,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomWidth:last?0:StyleSheet.hairlineWidth,borderBottomColor:s.hairline,opacity:disabled?.5:1}}><Text style={{color:selected?s.accent:s.ink,fontWeight:selected?'600':'500',fontSize:16}}>{label}</Text>{selected&&<Ionicons name="checkmark" size={20} color={s.accent}/>}</Pressable>;
   // IMG_4855 keeps the sections on the sheet's own tinted surface; only the

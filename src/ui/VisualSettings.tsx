@@ -9,12 +9,12 @@ import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
 import {useVisualAssets,useVisualImage,VisualPreview} from './VisualBackground.tsx';
 import {SliderControl} from './SliderControl.tsx';
-import {settingsInk,settingsLegend,settingsMuted,settingsSheet,sollinTokens} from './tokens.ts';
+import {settingsInk,settingsLegend,settingsMuted,settingsSheet,surfaceTokens} from './tokens.ts';
 import {appearanceCaptureFixture} from './captureFixtures.ts';
 
 export function VisualSettings({services}:{services:Services}){
   const {width,fontScale}=useWindowDimensions(),stacked=width<390||fontScale>1.4;
-  const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance);
+  const theme=useTheme(),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance);
   const value=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot),assets=useVisualAssets(services);
   const background=useVisualImage(services,assets.background),photo=useVisualImage(services,assets.photo),[busy,setBusy]=useState(false),[message,setMessage]=useState('');const working=useRef(false);
   useEffect(()=>{

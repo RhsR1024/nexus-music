@@ -11,7 +11,7 @@ import type {Services} from '../app/services.ts';
 import {useTheme} from './theme.tsx';
 import {splitEmojiText} from './emojiText.ts';
 import {Cover} from './Cover.tsx';
-import {radius,sollinTokens,space} from './tokens.ts';
+import {radius,surfaceTokens,space} from './tokens.ts';
 
 function formatCommentDate(ms:number){
   const d=new Date(ms),now=new Date(),mm=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0');
@@ -24,7 +24,7 @@ function CommentCopy({children,style}:{children:string;style:StyleProp<TextStyle
 }
 
 export function CommentsModal({services,track,onClose,embedded=false,tone='auto'}:{services:Services;track:Track|null;onClose:()=>void;embedded?:boolean;tone?:'auto'|'dark'}){
- const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance),darkTone=tone==='dark';
+ const theme=useTheme(),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance),darkTone=tone==='dark';
  const c=darkTone?{bg:'transparent',card:'rgba(255,255,255,0.08)',cardBorder:'rgba(255,255,255,0.14)',text:'#FFFFFF',muted:'rgba(255,255,255,0.62)',accent:'#FFFFFF',replyBg:'rgba(255,255,255,0.10)',border:'rgba(255,255,255,0.12)'}:{bg:'transparent',card:s.card,cardBorder:s.cardBorder,text:s.ink,muted:s.muted,accent:s.accent,replyBg:s.accentSoft,border:s.hairline};
  const session=useMemo(()=>new CommentSession(services.comments),[services.comments]),state=useSyncExternalStore(session.subscribe,session.getSnapshot);
  useEffect(()=>{if(track)session.select(track);else session.close();return()=>session.close();},[track,session]);

@@ -6,7 +6,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Modal} from './AdaptiveModal.tsx';
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import type {Services} from '../app/services.ts';
 import {syncDirectory} from '../storage/webdavSync.ts';
 import {normalizeBackupDirectory} from '../storage/webdavBackups.ts';
@@ -14,7 +14,7 @@ import {describeSyncRecord,SyncError,type SyncChoices,type SyncRecord} from '../
 import type {LocalPlaylist} from '../storage/library.ts';
 
 export function CloudSync({services,grouped=false}:{services:Services;grouped?:boolean}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),insets=useSafeAreaInsets(),store=services.davSync,state=useSyncExternalStore(store.subscribe,store.getSnapshot),accounts=useSyncExternalStore(services.davAccounts.subscribe,services.davAccounts.getSnapshot);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),insets=useSafeAreaInsets(),store=services.davSync,state=useSyncExternalStore(store.subscribe,store.getSnapshot),accounts=useSyncExternalStore(services.davAccounts.subscribe,services.davAccounts.getSnapshot);
   const [open,setOpen]=useState(false),[accountId,setAccountId]=useState(''),[directory,setDirectory]=useState(syncDirectory),[choices,setChoices]=useState<SyncChoices>({}),[message,setMessage]=useState(''),[details,setDetails]=useState<SyncRecord>();
   useEffect(()=>{setChoices({});setDetails(undefined);},[state.preview]);
   useEffect(()=>{if(open&&!accounts.some(value=>value.id===accountId))setAccountId(accounts[0]?.id??'');},[accounts,open,accountId]);

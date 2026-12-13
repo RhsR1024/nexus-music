@@ -6,7 +6,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Modal} from './AdaptiveModal.tsx';
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import {statisticsDirectory,StatisticsSyncError} from '../storage/webdavStatistics.ts';
 import {CloudBackupError,normalizeBackupDirectory} from '../storage/webdavBackups.ts';
 import {WebDAVError} from '../providers/webdav.ts';
@@ -14,7 +14,7 @@ import {listeningDuration} from '../domain/listeningStatistics.ts';
 import type {Services} from '../app/services.ts';
 
 export function StatisticsCloud({services,grouped=false}:{services:Services;grouped?:boolean}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),insets=useSafeAreaInsets(),store=services.davStatistics,state=useSyncExternalStore(store.subscribe,store.getSnapshot),accounts=useSyncExternalStore(services.davAccounts.subscribe,services.davAccounts.getSnapshot);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),insets=useSafeAreaInsets(),store=services.davStatistics,state=useSyncExternalStore(store.subscribe,store.getSnapshot),accounts=useSyncExternalStore(services.davAccounts.subscribe,services.davAccounts.getSnapshot);
   const [open,setOpen]=useState(false),[accountId,setAccountId]=useState(''),[directory,setDirectory]=useState(statisticsDirectory),[message,setMessage]=useState('');
   useEffect(()=>{if(open&&!accounts.some(x=>x.id===accountId))setAccountId(accounts[0]?.id??'');},[accounts,open,accountId]);
   const busy=!!state.busy,committing=state.busy==='configure'||state.busy==='merge';let saved=false;

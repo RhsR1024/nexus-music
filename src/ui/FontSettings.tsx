@@ -1,6 +1,6 @@
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import {useState,useSyncExternalStore} from 'react';
 import {Alert,Pressable,StyleSheet,Switch,View} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
@@ -13,7 +13,7 @@ export type FontSection='global'|'lyric'|'display';
 const secondaryScales=[0.8,0.9,1,1.15,1.3] as const;
 export function FontSettings({services,section,onOpen}:{services:Services;section?:FontSection;onOpen?:(section:FontSection)=>void}){
   const [localSection,setLocalSection]=useState<FontSection>('display'),mode=section??localSection,open=onOpen??setLocalSection;
-  const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance);
+  const theme=useTheme(),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance);
   const fonts=useSyncExternalStore(services.fonts.subscribe,services.fonts.getSnapshot),preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[colors,setColors]=useState({activeColor:'',inactiveColor:''});
   async function perform(run:()=>Promise<void>){setBusy(true);setMessage('');try{await run();}catch(error){setMessage(error instanceof Error?error.message:'字体操作失败');}finally{setBusy(false);}}

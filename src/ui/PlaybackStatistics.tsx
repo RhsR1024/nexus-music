@@ -8,7 +8,7 @@ import {Text} from './Typography.tsx';
 import {Cover} from './Cover.tsx';
 import {bestQualityLabel} from './QualityBadge.tsx';
 import {useTheme} from './theme.tsx';
-import {controls,sollinTokens,space} from './tokens.ts';
+import {controls,surfaceTokens,space} from './tokens.ts';
 import type {Services} from '../app/services.ts';
 import type {PlaybackStatsState} from '../storage/playbackStats.ts';
 import {listeningPeriod} from '../domain/listeningActivity.ts';
@@ -70,7 +70,7 @@ export function PlaybackStatistics({
   triggerSubtitle?:string;
   triggerVariant?:'card'|'row'|'compact';
 }){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),insets=useSafeAreaInsets();
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),insets=useSafeAreaInsets();
   const state=useSyncExternalStore(services.playbackStats.subscribe,services.playbackStats.getSnapshot);
   const [open,setOpen]=useState(false);
   const [range,setRange]=useState<TimeRange>('all');
@@ -227,7 +227,7 @@ export function PlaybackStatistics({
               {pill(day??'全部日期',()=>setDates(true),!!day)}
             </View>
 
-            {/* Sollin 203-stats-open: 2x2 + 1 metric card grid */}
+            {/* 2x2 + 1 metric card grid */}
             {!selected&&<View style={{gap:10}}>
               <View style={{flexDirection:'row',gap:10}}>
                 {renderMetricCard(String(summary.songCount),'统计歌曲','musical-note')}
@@ -245,7 +245,7 @@ export function PlaybackStatistics({
               <Text testID="statistics-counts" style={{color:s.muted,fontSize:12,fontVariant:['tabular-nums']}}>歌曲 {summary.songCount} · 已知歌手 {summary.artistCount} · 已知专辑 {summary.albumCount}</Text>
             </View>
 
-            {/* Sollin 203-stats-open: 聆听足迹 (90-day heatmap card) */}
+            {/* 聆听足迹 (90-day heatmap card) */}
             {!selected&&<View style={{borderRadius:18,backgroundColor:softCard,padding:14,gap:10}}>
               <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
                 <Text style={{color:s.ink,fontSize:15,fontWeight:'700'}}>聆听足迹</Text>
@@ -276,7 +276,7 @@ export function PlaybackStatistics({
               </View>
             </View>}
 
-            {/* Sollin 204-stats-scroll-lower: 播放时段 (24h distribution card) */}
+            {/* 播放时段 (24h distribution card) */}
             {!selected&&<View style={{borderRadius:18,backgroundColor:softCard,padding:14,gap:10}}>
               <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
                 <Text style={{color:s.ink,fontSize:15,fontWeight:'700'}}>播放时段</Text>
@@ -290,7 +290,7 @@ export function PlaybackStatistics({
               </View>
             </View>}
 
-            {/* Sollin 204-stats-scroll-lower: 音质构成 card when quality metadata exists */}
+            {/* 音质构成 card when quality metadata exists */}
             {!selected&&qualityBreakdown.total>0&&<View style={{borderRadius:18,backgroundColor:softCard,padding:14,gap:10}}>
               <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
                 <Text style={{color:s.ink,fontSize:15,fontWeight:'700'}}>音质构成</Text>

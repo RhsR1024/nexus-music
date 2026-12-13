@@ -10,10 +10,10 @@ import {glassLevelLabels,visualThemeLabels} from '../domain/appearance.ts';
 import {effectiveLyricFont} from '../storage/fontCatalog.ts';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 
 export function AppearanceOverview({services,open}:{services:Services;open:(page:AppearanceSection|'globalFont'|'lyricFont')=>void}){
-  const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance);
+  const theme=useTheme(),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance);
   const value=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot),fonts=useSyncExternalStore(services.fonts.subscribe,services.fonts.getSnapshot);
   const stacked=useWindowDimensions().fontScale>1.4;
   const [error,setError]=useState('');

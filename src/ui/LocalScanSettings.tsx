@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Modal } from './AdaptiveModal.tsx';
 import { Text, TextInput } from './Typography.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 import { useTheme } from './theme.tsx';
 import { scanFolderKey, type ScanRoot } from '../domain/localScan.ts';
 import type { LocalAudioStore } from '../storage/localAudio.ts';
@@ -21,7 +21,7 @@ export function LocalScanSettings({
 }) {
   const state = useSyncExternalStore(store.subscribe, store.getScanSnapshot);
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const insets = useSafeAreaInsets();
   const [roots, setRoots] = useState<readonly ScanRoot[]>([]);
   const [minimum, setMinimum] = useState('0');

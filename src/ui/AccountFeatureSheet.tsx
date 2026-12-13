@@ -22,7 +22,7 @@ import { TrackActions } from './TrackActions.tsx';
 import { TrackPlaybackIndicator, useTrackPlaybackState } from './TrackPlaybackIndicator.tsx';
 import { Text } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 
 export type AccountFeatureKind =
   | 'wy_daily'
@@ -39,6 +39,8 @@ export type AccountFeatureKind =
   | 'wy_sub_artists'
   | 'wy_sub_albums'
   | 'wy_sub_mvs'
+  | 'tx_daily'
+  | 'tx_guess_like'
   | 'tx_liked'
   | 'tx_playlists'
   | 'tx_radar'
@@ -46,8 +48,11 @@ export type AccountFeatureKind =
   | 'tx_rec_playlists'
   | 'tx_home_feed'
   | 'kg_daily'
+  | 'kg_fm'
   | 'kg_liked'
   | 'kg_playlists'
+  | 'kg_recent'
+  | 'kg_rec_playlists'
   | 'kg_new_songs';
 
 const CACHE_STALE_MS = 10 * 60 * 1000;
@@ -67,15 +72,20 @@ const FEATURE_META: Record<AccountFeatureKind, { title: string; platform: Online
   wy_sub_artists: { title: '网易云 · 收藏歌手', platform: 'wy', requiresLogin: true, subtitle: '点击歌手查看热门歌曲与专辑' },
   wy_sub_albums: { title: '网易云 · 收藏专辑', platform: 'wy', requiresLogin: true, subtitle: '点击专辑查看曲目并播放' },
   wy_sub_mvs: { title: '网易云 · 收藏 MV', platform: 'wy', requiresLogin: true, subtitle: '点击直接原生播放高清 MV' },
+  tx_daily: { title: 'QQ 音乐 · 每日推荐', platform: 'tx', requiresLogin: true, subtitle: 'QQ 官方每日 30 首推荐' },
+  tx_guess_like: { title: 'QQ 音乐 · 猜你喜欢', platform: 'tx', requiresLogin: true, subtitle: '根据你的口味持续推荐，点右上角可换一批' },
   tx_liked: { title: 'QQ 音乐 · 我喜欢', platform: 'tx', requiresLogin: true, subtitle: 'QQ 云端红心收藏，默认缓存秒开' },
   tx_playlists: { title: 'QQ 音乐 · 个人歌单', platform: 'tx', requiresLogin: true, subtitle: '读取 QQ 歌单并默认缓存加速' },
-  tx_radar: { title: 'QQ 音乐 · 雷达推荐', platform: 'tx', requiresLogin: true, subtitle: 'QQ 每日推荐与私人雷达' },
+  tx_radar: { title: 'QQ 音乐 · 雷达推荐', platform: 'tx', requiresLogin: true, subtitle: 'QQ 私人雷达探索歌单' },
   tx_new_songs: { title: 'QQ 音乐 · 新歌推荐', platform: 'tx', requiresLogin: false, subtitle: 'QQ 音乐最新发行单曲' },
   tx_rec_playlists: { title: 'QQ 音乐 · 推荐歌单', platform: 'tx', requiresLogin: false, subtitle: 'QQ 音乐精选推荐歌单' },
-  tx_home_feed: { title: 'QQ 音乐 · 个性首页', platform: 'tx', requiresLogin: false, subtitle: '整合雷达推荐、新歌与精选歌单' },
+  tx_home_feed: { title: 'QQ 音乐 · 个性首页', platform: 'tx', requiresLogin: false, subtitle: '整合官方个性流、每日/雷达推荐与新歌' },
   kg_daily: { title: '酷狗音乐 · 每日推荐', platform: 'kg', requiresLogin: true, subtitle: '酷狗账号专属每日推荐' },
+  kg_fm: { title: '酷狗音乐 · 私人漫游', platform: 'kg', requiresLogin: true, subtitle: '酷狗专属私人 FM，点右上角可换一批' },
   kg_liked: { title: '酷狗音乐 · 我喜欢', platform: 'kg', requiresLogin: true, subtitle: '酷狗云端红心收藏，默认缓存秒开' },
   kg_playlists: { title: '酷狗音乐 · 个人歌单', platform: 'kg', requiresLogin: true, subtitle: '读取酷狗歌单并默认缓存加速' },
+  kg_recent: { title: '酷狗音乐 · 最近播放', platform: 'kg', requiresLogin: true, subtitle: '酷狗云端播放历史记录' },
+  kg_rec_playlists: { title: '酷狗音乐 · 推荐歌单', platform: 'kg', requiresLogin: false, subtitle: '酷狗精选与个性化推荐歌单' },
   kg_new_songs: { title: '酷狗音乐 · 新歌速递', platform: 'kg', requiresLogin: false, subtitle: '酷狗音乐最新热门新歌' },
 };
 
@@ -84,8 +94,12 @@ const TRACK_CACHE_FEATURES = new Set<AccountFeatureKind>([
   'tx_liked',
   'kg_liked',
   'wy_daily',
+  'tx_daily',
+  'tx_guess_like',
   'tx_radar',
   'kg_daily',
+  'kg_fm',
+  'kg_recent',
   'wy_cloud',
   'wy_recent_songs',
 ]);
@@ -110,6 +124,7 @@ export function AccountFeatureSheet({
   services,
   feature,
   onClose,
+  onSwitchFeature,
   onOpenAccounts,
   onOpenPlaylist,
   onOpenArtist,
@@ -119,6 +134,7 @@ export function AccountFeatureSheet({
   services: Services;
   feature: AccountFeatureKind | null;
   onClose: () => void;
+  onSwitchFeature?: (next: AccountFeatureKind) => void;
   onOpenAccounts?: () => void;
   onOpenPlaylist: (platform: OnlinePlatform, item: BrowseItem) => void;
   onOpenArtist: (platform: OnlinePlatform, item: ArtistItem) => void;
@@ -126,7 +142,7 @@ export function AccountFeatureSheet({
   onOpenMV: (video: VideoItem) => void;
 }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const insets = useSafeAreaInsets();
   const accounts = useSyncExternalStore(services.musicAccounts.subscribe, services.musicAccounts.getSnapshot);
   const preferences = useSyncExternalStore(services.preferences.subscribe, services.preferences.getSnapshot);
@@ -138,6 +154,7 @@ export function AccountFeatureSheet({
   const [startingAction, setStartingAction] = useState<null | 'all' | 'shuffle'>(null);
   const [error, setError] = useState('');
   const [needsLogin, setNeedsLogin] = useState(false);
+  const [needsDailyAuth, setNeedsDailyAuth] = useState(false);
   const [recordRange, setRecordRange] = useState<1 | 0>(1);
 
   const [tracks, setTracks] = useState<readonly Track[]>([]);
@@ -209,6 +226,7 @@ export function AccountFeatureSheet({
 
     setError('');
     setNeedsLogin(false);
+    setNeedsDailyAuth(false);
     setOpenedPlaylist(null);
     setPlaylistTracks([]);
     setPlaylistLoading(false);
@@ -291,10 +309,58 @@ export function AccountFeatureSheet({
       if (ctrl.signal.aborted) return;
 
       switch (target) {
+        case 'tx_daily': {
+          const res = await services.accountDaily.fetchQQOfficialDaily(acct!, session!, ctrl.signal, forceRefresh);
+          if (!ctrl.signal.aborted) {
+            if (res.tracks.length) {
+              setTracks(res.tracks);
+              setCacheSyncLabel('已缓存 · 刚刚同步');
+              void services.accountFeatureCache.setTracks(`${acct!.id}:${target}`, res.tracks);
+            } else if (res.reason === 'authorization_required') {
+              setNeedsDailyAuth(true);
+              setError('当前账号暂未获取到官方每日推荐。前往「音乐账号」配置官方日推授权（qmk- 密钥）即可直连官方每日 30 首，或直接改看雷达推荐。');
+            } else if (res.reason === 'official_unavailable') {
+              setNeedsDailyAuth(true);
+              setError('QQ 官方每日推荐服务暂不可用或日推密钥已失效，请检查网络、重新配置日推授权，或改看雷达推荐。');
+            } else if (!servedFromCache) {
+              setError(
+                res.reason === 'login_required'
+                  ? 'QQ 音乐登录会话已失效，请重新登录账号'
+                  : '平台暂未返回今日每日推荐曲目，请稍后重试',
+              );
+            }
+          }
+          break;
+        }
+        case 'tx_guess_like': {
+          const res = await services.accountDaily.fetchQQGuessLike(acct!, session!, ctrl.signal, forceRefresh);
+          if (!ctrl.signal.aborted) {
+            if (res.tracks.length) {
+              setTracks(res.tracks);
+              setCacheSyncLabel('已缓存 · 刚刚同步');
+              void services.accountFeatureCache.setTracks(`${acct!.id}:${target}`, res.tracks);
+            } else if (!servedFromCache) {
+              setError('QQ 音乐猜你喜欢暂未返回推荐曲目，请点击右上角刷新重试');
+            }
+          }
+          break;
+        }
+        case 'tx_radar': {
+          const res = await services.accountDaily.fetchQQRadar(acct!, session!, ctrl.signal, forceRefresh);
+          if (!ctrl.signal.aborted) {
+            if (res.tracks.length) {
+              setTracks(res.tracks);
+              setCacheSyncLabel('已缓存 · 刚刚同步');
+              void services.accountFeatureCache.setTracks(`${acct!.id}:${target}`, res.tracks);
+            } else if (!servedFromCache) {
+              setError('QQ 音乐雷达推荐暂未返回曲目，请稍后重试');
+            }
+          }
+          break;
+        }
         case 'wy_daily':
-        case 'tx_radar':
         case 'kg_daily': {
-          const res = await services.accountDaily.fetch(acct!, session!, ctrl.signal);
+          const res = await services.accountDaily.fetch(acct!, session!, ctrl.signal, forceRefresh);
           if (!ctrl.signal.aborted) {
             if (res.tracks.length) {
               setTracks(res.tracks);
@@ -310,15 +376,51 @@ export function AccountFeatureSheet({
           }
           break;
         }
+        case 'kg_fm': {
+          const items = await services.accountDiscovery.kugouPersonalFm(acct!, session!, ctrl.signal, 18);
+          if (!ctrl.signal.aborted) {
+            if (items.length) {
+              setTracks(items);
+              setCacheSyncLabel('已缓存 · 刚刚同步');
+              void services.accountFeatureCache.setTracks(`${acct!.id}:${target}`, items);
+            } else if (!servedFromCache) {
+              setError('酷狗私人漫游暂未返回曲目，请点击右上角刷新重试');
+            }
+          }
+          break;
+        }
+        case 'kg_recent': {
+          const items = await services.accountDiscovery.kugouRecentSongs(acct!, session!, ctrl.signal, 100);
+          if (!ctrl.signal.aborted) {
+            setTracks(items);
+            if (items.length) {
+              setCacheSyncLabel('已缓存 · 刚刚同步');
+              void services.accountFeatureCache.setTracks(`${acct!.id}:${target}`, items);
+            }
+          }
+          break;
+        }
+        case 'kg_rec_playlists': {
+          try {
+            const items = await services.accountDiscovery.kugouRecommendedPlaylists(ctrl.signal, acct, session, 30);
+            if (!ctrl.signal.aborted && items.length) {
+              setBrowsePlaylists(items);
+              break;
+            }
+          } catch {}
+          const page = await services.discovery.playlists('kg', 1, undefined, ctrl.signal, 30);
+          if (!ctrl.signal.aborted) setBrowsePlaylists(page.items);
+          break;
+        }
         case 'wy_rec_playlists': {
-          const items = await services.accountRecommendedPlaylists.list(acct!, session!, ctrl.signal);
+          const items = await services.accountRecommendedPlaylists.list(acct!, session!, ctrl.signal, forceRefresh);
           if (!ctrl.signal.aborted) setBrowsePlaylists(items);
           break;
         }
         case 'tx_rec_playlists': {
           if (acct && session) {
             try {
-              const items = await services.accountRecommendedPlaylists.list(acct, session, ctrl.signal);
+              const items = await services.accountRecommendedPlaylists.list(acct, session, ctrl.signal, forceRefresh);
               if (!ctrl.signal.aborted && items.length) {
                 setBrowsePlaylists(items);
                 break;
@@ -458,12 +560,19 @@ export function AccountFeatureSheet({
           break;
         }
         case 'tx_home_feed': {
-          const [newRes, plRes, dailyRes] = await Promise.allSettled([
+          const [homeRes, newRes, dailyRes] = await Promise.allSettled([
+            services.accountDiscovery.qqHomeFeed(ctrl.signal, acct, session).then(async items => {
+              if (items.length) return items;
+              if (acct && session) {
+                try {
+                  const rec = await services.accountRecommendedPlaylists.list(acct, session, ctrl.signal, forceRefresh);
+                  if (rec.length) return rec;
+                } catch {}
+              }
+              return (await services.discovery.playlists('tx', 1, undefined, ctrl.signal, 18)).items;
+            }),
             services.accountDiscovery.qqNewSongs(ctrl.signal),
-            acct && session
-              ? services.accountRecommendedPlaylists.list(acct, session, ctrl.signal)
-              : services.discovery.playlists('tx', 1, undefined, ctrl.signal, 18).then(r => r.items),
-            acct && session ? services.accountDaily.fetch(acct, session, ctrl.signal) : Promise.resolve(null),
+            acct && session ? services.accountDaily.fetch(acct, session, ctrl.signal, forceRefresh) : Promise.resolve(null),
           ]);
           if (ctrl.signal.aborted) return;
           const combinedTracks: Track[] = [];
@@ -474,8 +583,8 @@ export function AccountFeatureSheet({
             combinedTracks.push(...newRes.value.slice(0, 20));
           }
           setTracks(combinedTracks);
-          if (plRes.status === 'fulfilled') setBrowsePlaylists(plRes.value.slice(0, 12));
-          if (!combinedTracks.length && (plRes.status !== 'fulfilled' || !plRes.value.length)) {
+          if (homeRes.status === 'fulfilled') setBrowsePlaylists(homeRes.value.slice(0, 18));
+          if (!combinedTracks.length && (homeRes.status !== 'fulfilled' || !homeRes.value.length)) {
             setError('QQ 音乐个性首页暂时不可用，请稍后重试');
           }
           break;
@@ -575,7 +684,7 @@ export function AccountFeatureSheet({
     return () => {
       cancelPendingWork();
     };
-  }, [feature, activeAccount?.id]);
+  }, [feature, activeAccount?.id, activeAccount?.updatedAt]);
 
   if (!feature || !meta) return null;
 
@@ -799,18 +908,40 @@ export function AccountFeatureSheet({
           )}
 
           {!loading && !playlistLoading && !needsLogin && !!(playlistError || error) && (
-            <View style={{ padding: 18, borderRadius: 18, backgroundColor: softSurface, gap: 10, marginTop: 8 }}>
+            <View style={{ padding: 18, borderRadius: 18, backgroundColor: softSurface, gap: 12, marginTop: 8 }}>
               <Text style={{ color: s.accent, fontSize: 13.5, lineHeight: 20 }}>{playlistError || error}</Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  if (openedPlaylist) void openAccountPlaylist(openedPlaylist, true);
-                  else void loadFeature(feature, recordRange, true);
-                }}
-                style={{ alignSelf: 'flex-start', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, backgroundColor: s.control }}
-              >
-                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '600' }}>重试</Text>
-              </Pressable>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {needsDailyAuth && onOpenAccounts && (
+                  <Pressable
+                    testID="account-feature-open-daily-auth"
+                    accessibilityRole="button"
+                    onPress={() => { onClose(); onOpenAccounts(); }}
+                    style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, backgroundColor: s.control }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700' }}>前往配置日推授权</Text>
+                  </Pressable>
+                )}
+                {needsDailyAuth && onSwitchFeature && feature === 'tx_daily' && (
+                  <Pressable
+                    testID="account-feature-switch-radar"
+                    accessibilityRole="button"
+                    onPress={() => onSwitchFeature('tx_radar')}
+                    style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, backgroundColor: s.chip, borderWidth: 1, borderColor: s.chipBorder }}
+                  >
+                    <Text style={{ color: s.ink, fontSize: 13, fontWeight: '600' }}>改看雷达推荐</Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    if (openedPlaylist) void openAccountPlaylist(openedPlaylist, true);
+                    else void loadFeature(feature, recordRange, true);
+                  }}
+                  style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, backgroundColor: needsDailyAuth ? s.chip : s.control, borderWidth: needsDailyAuth ? 1 : 0, borderColor: s.chipBorder }}
+                >
+                  <Text style={{ color: needsDailyAuth ? s.ink : '#FFFFFF', fontSize: 13, fontWeight: '600' }}>重试</Text>
+                </Pressable>
+              </View>
             </View>
           )}
 

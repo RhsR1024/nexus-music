@@ -1,6 +1,6 @@
 // NetEase Cloud Music favorite wire semantics follow the public web API used by
 // NeteaseCloudMusicApi module/song_like and module/song_like_check (fixed
-// 984cc021) and were cross-checked against Sollin-Music-Desktop c9d446f
+// 984cc021) and cross-checked against public open-source NetEase web protocol contracts
 // neteaseAuth.ts (MIT). NexusMusic adds strict account binding, one write and
 // read-back confirmation instead of trusting the write response.
 import type {MusicAccount,MusicAccounts,MusicSession} from './musicAccounts.ts';

@@ -8,7 +8,7 @@ import { normalizeQuality, type Quality } from '../domain/quality.ts';
 import { Modal } from './AdaptiveModal.tsx';
 import { Text } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 
 export interface QualityTierItem {
   readonly id: Quality;
@@ -98,7 +98,7 @@ export function QualityPickerSheet({
   onSelected?: (label: string) => void;
 }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const insets = useSafeAreaInsets();
   const preferences = useSyncExternalStore(services.preferences.subscribe, services.preferences.getSnapshot);
   const playback = useSyncExternalStore(services.playback.controller.subscribeMeta, services.playback.controller.getMetaSnapshot);

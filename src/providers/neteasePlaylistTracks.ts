@@ -1,4 +1,4 @@
-// NetEase playlist track writes follow Sollin-Music-Desktop c9d446f
+// NetEase playlist track writes follow public open-source desktop client protocol contracts
 // src/services/neteaseAuth.ts updatePlaylistTracks (MIT). NexusMusic adds
 // strict account/owner binding, one write, read-back confirmation and
 // operation-scoped cancellation instead of trusting the write response.

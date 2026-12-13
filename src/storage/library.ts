@@ -107,7 +107,7 @@ export class LibraryStore {
   clearHistory(){return this.change(current=>({...current,history:[]}));}
   removeHistory(track:Track){return this.change(current=>({...current,history:current.history.filter(item=>trackKey(item.track.origin)!==trackKey(track.origin))}));}
   async createPlaylist(title:string,tracks:readonly Track[]=[],meta:{description?:string;coverUrl?:string}={},valid?:()=>boolean){tracks.forEach(validateTrack);const id=this.uuid(),time=this.now();await this.change(current=>({...current,playlists:[...current.playlists,{id,title:title.trim(),entries:tracks.map(track=>({id:this.uuid(),track})),createdAt:time,updatedAt:time,...(meta.description?.trim()?{description:meta.description.trim()}:{}) , ...(meta.coverUrl?.trim()?{coverUrl:meta.coverUrl.trim()}:{})}]}),valid);return id;}
-  // Undo for delete-playlist (Sollin E-1240): put the captured playlist back.
+  // Undo for delete-playlist: put the captured playlist back.
   // A same-id conflict (possible if the user created one in the undo window)
   // falls back to a fresh id so restore never corrupts the list.
   async restorePlaylist(playlist:LocalPlaylist){await this.change(current=>current.playlists.some(item=>item.id===playlist.id)?current:{...current,playlists:[...current.playlists,playlist]});return;}

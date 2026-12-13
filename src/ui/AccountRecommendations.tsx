@@ -12,7 +12,7 @@ import {Discovery} from './Discovery.tsx';
 import {AccountTrackListModal} from './AccountTrackListModal.tsx';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 
 interface Panel {phase:'idle'|'loading'|'ready'|'empty'|'error';tracks:readonly Track[];message:string;login:boolean;kind?:DailyRecommendationKind}
 interface PlaylistPanel {phase:'idle'|'loading'|'ready'|'empty'|'error';items:readonly AccountRecommendedPlaylist[];message:string;login:boolean}
@@ -23,7 +23,7 @@ const idlePlaylists:PlaylistPanel={phase:'idle',items:[],message:'',login:false}
  * newer capabilities still load; no local or public list is shown in their
  * place when the platform call fails. */
 export function AccountRecommendations({services,openAccounts}:{services:Services;openAccounts:()=>void}){
-  const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance);
+  const theme=useTheme(),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance);
   const accounts=useSyncExternalStore(services.musicAccounts.subscribe,services.musicAccounts.getSnapshot);
   const playback=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   const supported=accounts.filter(item=>item.platform==='wy'||item.platform==='kg'||item.platform==='tx');

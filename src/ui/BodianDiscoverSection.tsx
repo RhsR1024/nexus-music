@@ -23,7 +23,7 @@ import { TrackActions } from './TrackActions.tsx';
 import { TrackPlaybackIndicator, useTrackPlaybackState } from './TrackPlaybackIndicator.tsx';
 import { Text, TextInput } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 
 type BodianSubTab = 'featured' | 'rankings' | 'playlists';
 type BodianDrillSheet =
@@ -48,7 +48,7 @@ export function BodianDiscoverSection({
   openAccounts?: () => void;
 }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const insets = useSafeAreaInsets();
   const softSurface = s.dark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.52)';
   const segmentTrack = s.dark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.34)';

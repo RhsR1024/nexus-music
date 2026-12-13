@@ -8,7 +8,7 @@ import { Modal } from './AdaptiveModal.tsx';
 import { Cover } from './Cover.tsx';
 import { Text } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 
 function formatCount(n?: number) {
   if (n === undefined) return '';
@@ -33,7 +33,7 @@ export function NeteasePodcastsModal({
   onClose: () => void;
 }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const insets = useSafeAreaInsets();
   const [categories, setCategories] = useState<readonly PodcastCategory[]>([]);
   const [categoryId, setCategoryId] = useState<string | undefined>(undefined);

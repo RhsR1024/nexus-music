@@ -9,7 +9,7 @@ import {lyricOffset} from '../lyrics/settings.ts';
 import {Cover} from './Cover.tsx';
 import {Text} from './Typography.tsx';
 import {useTheme, type Theme} from './theme.tsx';
-import {sollinTokens, space, typography} from './tokens.ts';
+import {surfaceTokens, space, typography} from './tokens.ts';
 
 const platformName:Record<string,string>={wy:'网易云',tx:'QQ音乐',kw:'酷我',kg:'酷狗',mg:'咪咕',qishui:'汽水'};
 
@@ -17,7 +17,7 @@ export function PlayerMenu({services,track,favoriteTrack,layoutLabel,queueCount,
   services:Services;track:Track;favoriteTrack:Track;layoutLabel:string;queueCount:number;
   onStyle:()=>void;onLyricsSettings:()=>void;onLyricSource?:()=>void;onAllLyrics?:()=>void;onLyricOffset?:()=>void;onEQ?:()=>void;onAudioOutput?:()=>void;onQueue:()=>void;onMatch?:()=>void;onRate:()=>void;onSleep:()=>void;onComments:()=>void;onPlaylist:()=>void;onClose:()=>void;onDownload?:()=>void;onSimilar?:()=>void;onArtist?:()=>void;onDiagnostics:()=>void;downloadLabel?:string;
 }){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),styles=makeStyles(theme),{share,sharing,error:shareError}=useSongShare(track);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),styles=makeStyles(theme),{share,sharing,error:shareError}=useSongShare(track);
   const preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
   useSyncExternalStore(services.songFavorites.subscribe,services.songFavorites.getSnapshot);
   const sleep=useSyncExternalStore(services.playback.sleep.subscribe,services.playback.sleep.getSnapshot);
@@ -83,7 +83,7 @@ export function PlayerMenu({services,track,favoriteTrack,layoutLabel,queueCount,
 }
 
 const makeStyles=(theme:Theme)=>{
-  const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   return StyleSheet.create({
   root:{flexGrow:1,backgroundColor:s.sheetGradient[0],paddingHorizontal:18,paddingBottom:space.xxl,gap:14},
   topBar:{alignItems:'center',paddingTop:6},

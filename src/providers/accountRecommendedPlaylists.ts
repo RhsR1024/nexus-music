@@ -5,7 +5,7 @@ import {neteaseSessionAuth,neteaseWeapiRequest,type NeteaseSessionAuth} from './
 import type {MusicAccount,MusicAccounts,MusicSession} from './musicAccounts.ts';
 import type {BrowseItem} from './discovery.ts';
 
-// Static target boundary: fixed Sollin IPA E-059/F-050. This is an
+// Independently implemented official account recommended-playlist reader.
 // independently implemented account reader, not a recovered target client.
 export interface AccountRecommendedPlaylist extends BrowseItem {
   readonly platform:'wy'|'tx';

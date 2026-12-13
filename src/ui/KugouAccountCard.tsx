@@ -5,12 +5,12 @@ import type {Services} from '../app/services.ts';
 import {kugouLoginBusy} from '../providers/kugouLoginCoordinator.ts';
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import {Cover} from './Cover.tsx';
 import {AccountStatsStrip,MembershipPill} from './AccountInsightBadges.tsx';
 
 export function KugouAccountCard({services,disabled,onRevealQr}:{services:Services;disabled:boolean;onRevealQr:(bounds:{top:number;height:number})=>void}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const state=useSyncExternalStore(services.kugouLogin.subscribe,services.kugouLogin.getSnapshot);
   const accounts=useSyncExternalStore(services.musicAccounts.subscribe,services.musicAccounts.getSnapshot);
   const insights=useSyncExternalStore(services.accountInsights.subscribe,services.accountInsights.getSnapshot);

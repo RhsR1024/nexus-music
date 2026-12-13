@@ -15,7 +15,7 @@ import {PlaylistPicker} from './PlaylistPicker.tsx';
 import {PlatformPlaylistUpdate,type PlatformPlaylistOperation} from './PlatformPlaylistUpdate.tsx';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens,typography} from './tokens.ts';
+import {surfaceTokens,typography} from './tokens.ts';
 import {downloadableTrack,type DownloadSubmission} from '../app/downloadSubmission.ts';
 import {DownloadSubmissionView} from './DownloadSubmission.tsx';
 import {DownloadQualityChoice} from './DownloadQualityChoice.tsx';
@@ -49,7 +49,7 @@ export function TrackActions({services,track,onClose,prefix,extras=false,additio
   extras?:boolean;additionalActions?:readonly AdditionalTrackAction[];favoriteScope?:'song'|'library';closeLabel?:string;
   onSearchArtist?:(artist:string)=>void;onSearchAlbum?:(album:string)=>void;
 }){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),{share,sharing,error:shareError}=useSongShare(track);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),{share,sharing,error:shareError}=useSongShare(track);
   useSyncExternalStore(services.songFavorites.subscribe,services.songFavorites.getSnapshot);
   const accounts=useSyncExternalStore(services.musicAccounts.subscribe,services.musicAccounts.getSnapshot);
   const [commenting,setCommenting]=useState(false),[matching,setMatching]=useState(false);

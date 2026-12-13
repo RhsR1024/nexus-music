@@ -6,8 +6,8 @@ import {neteaseSessionAuth,neteaseWeapiRequest} from './neteaseSession.ts';
 
 const DAILY_ENDPOINT='https://music.163.com/weapi/v3/discovery/recommend/songs';
 
-export type DailyRecommendationKind='netease_daily'|'kugou_daily'|'tx_official_daily'|'tx_radar'|'local';
-export type DailyRecommendationReason=''|'login_required'|'official_unavailable'|'unavailable';
+export type DailyRecommendationKind='netease_daily'|'kugou_daily'|'tx_official_daily'|'tx_radar'|'tx_guess_like'|'local';
+export type DailyRecommendationReason=''|'login_required'|'authorization_required'|'official_unavailable'|'unavailable';
 export interface DailyRecommendation {
   readonly accountId:string;
   readonly platform:MusicAccount['platform'];
@@ -45,7 +45,13 @@ export interface AccountDailyClientOptions {
   readonly day?:()=>string;
   readonly accounts?:Pick<MusicAccounts,'getSnapshot'>;
   readonly kugou?:{validate:(account:MusicAccount,session:Readonly<Record<string,unknown>>)=>boolean;fetch:(account:MusicAccount,session:Readonly<Record<string,unknown>>,signal:AbortSignal)=>Promise<readonly Track[]>};
-  readonly qq?:{validate:(account:MusicAccount,session:Readonly<Record<string,unknown>>)=>boolean;fetch:(account:MusicAccount,session:Readonly<Record<string,unknown>>,signal:AbortSignal)=>Promise<Pick<DailyRecommendation,'kind'|'reason'|'tracks'>>};
+  readonly qq?:{
+    validate:(account:MusicAccount,session:Readonly<Record<string,unknown>>)=>boolean;
+    fetch:(account:MusicAccount,session:Readonly<Record<string,unknown>>,signal:AbortSignal)=>Promise<Pick<DailyRecommendation,'kind'|'reason'|'tracks'>>;
+    fetchOfficialDaily?:(account:MusicAccount,session:Readonly<Record<string,unknown>>,signal:AbortSignal)=>Promise<Pick<DailyRecommendation,'kind'|'reason'|'tracks'>>;
+    fetchRadar?:(account:MusicAccount,session:Readonly<Record<string,unknown>>,signal:AbortSignal)=>Promise<Pick<DailyRecommendation,'kind'|'reason'|'tracks'>>;
+    fetchGuessLike?:(account:MusicAccount,session:Readonly<Record<string,unknown>>,signal:AbortSignal)=>Promise<Pick<DailyRecommendation,'kind'|'reason'|'tracks'>>;
+  };
 }
 
 /** Account-scoped reader. Production binds the authoritative repository and
@@ -69,11 +75,63 @@ export class AccountDailyClient {
     this.kugou=options.kugou;
     this.qq=options.qq;
   }
-  private key(account:MusicAccount,day:string){return JSON.stringify([account.id,account.platform,account.updatedAt,day]);}
+  private key(account:MusicAccount,day:string,channel='default'){return channel==='default'?JSON.stringify([account.id,account.platform,account.updatedAt,day]):JSON.stringify([account.id,account.platform,account.updatedAt,day,channel]);}
   clear(accountId?:string){
     if(accountId===undefined){this.cache.clear();this.generations.clear();return;}
-    this.generations.delete(accountId);
+    for(const key of [...this.generations.keys()])if(key===accountId||key.startsWith(`${accountId}\u0000`))this.generations.delete(key);
     for(const [key,entry] of this.cache)if(entry.value.accountId===accountId)this.cache.delete(key);
+  }
+
+  private async fetchQQChannel(
+    channel:'tx_official_daily'|'tx_radar'|'tx_guess_like',
+    account:MusicAccount,
+    session:Readonly<Record<string,unknown>>,
+    signal:AbortSignal,
+    force=false,
+  ):Promise<DailyRecommendation>{
+    const snapshot={id:account.id,platform:account.platform,updatedAt:account.updatedAt};
+    const assertAccount=()=>{
+      if(signal.aborted)throw new AccountDailyError('cancelled');
+      if(account.id!==snapshot.id||account.platform!==snapshot.platform||account.updatedAt!==snapshot.updatedAt||
+        this.accounts&&this.accounts.getSnapshot().find(item=>item.id===snapshot.id)!==account)throw new AccountDailyError('account_changed');
+      if(account.platform!=='tx')throw new AccountDailyError('unavailable');
+      if(!this.qq)throw new AccountDailyError('unavailable');
+      if(!this.qq.validate(account,session))throw new AccountDailyError('login_required');
+    };
+    assertAccount();
+    const day=this.day(),key=this.key(account,day,channel),cached=this.cache.get(key);
+    if(!force&&cached&&cached.expires>this.now())return cached.value;
+    const genKey=`${snapshot.id}\u0000${channel}`;
+    let generation=this.generations.get(genKey);
+    if(!generation){generation={request:0};this.generations.set(genKey,generation);}
+    const requestId=++generation.request;
+    const assertCurrent=()=>{
+      assertAccount();
+      if(this.generations.get(genKey)!==generation)throw new AccountDailyError('account_changed');
+      if(generation.request!==requestId||this.day()!==day)throw new AccountDailyError('cancelled');
+    };
+    const runner=channel==='tx_official_daily'
+      ?(this.qq!.fetchOfficialDaily??this.qq!.fetch)
+      :channel==='tx_radar'
+        ?(this.qq!.fetchRadar??this.qq!.fetch)
+        :this.qq!.fetchGuessLike;
+    if(!runner)throw new AccountDailyError('unavailable');
+    let result:Pick<DailyRecommendation,'kind'|'reason'|'tracks'>;
+    try{result=await runner.call(this.qq!,account,session,signal);}catch(error){assertCurrent();throw error;}
+    assertCurrent();
+    const value:DailyRecommendation={accountId:snapshot.id,platform:snapshot.platform,...result};
+    if(!value.reason){this.cache.set(key,{expires:this.now()+10*60_000,value});}
+    return value;
+  }
+
+  fetchQQOfficialDaily(account:MusicAccount,session:Readonly<Record<string,unknown>>,signal:AbortSignal,force=false):Promise<DailyRecommendation>{
+    return this.fetchQQChannel('tx_official_daily',account,session,signal,force);
+  }
+  fetchQQRadar(account:MusicAccount,session:Readonly<Record<string,unknown>>,signal:AbortSignal,force=false):Promise<DailyRecommendation>{
+    return this.fetchQQChannel('tx_radar',account,session,signal,force);
+  }
+  fetchQQGuessLike(account:MusicAccount,session:Readonly<Record<string,unknown>>,signal:AbortSignal,force=false):Promise<DailyRecommendation>{
+    return this.fetchQQChannel('tx_guess_like',account,session,signal,force);
   }
 
   async fetch(account:MusicAccount,session:Readonly<Record<string,unknown>>,signal:AbortSignal,force=false):Promise<DailyRecommendation> {

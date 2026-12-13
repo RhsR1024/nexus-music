@@ -11,12 +11,12 @@ import {Cover} from './Cover.tsx';
 import {Discovery} from './Discovery.tsx';
 import {MVDetail} from './MVDetail.tsx';
 import {Text} from './Typography.tsx';
-import {catalogArtwork,controls,radius,sollinTokens,space,typography} from './tokens.ts';
+import {catalogArtwork,controls,radius,surfaceTokens,space,typography} from './tokens.ts';
 import {useTheme} from './theme.tsx';
 const platforms=[['wy','网易云'],['tx','QQ音乐'],['kw','酷我'],['kg','酷狗'],['mg','咪咕']] as const;
 const kindIcons:Record<CatalogKind,React.ComponentProps<typeof Ionicons>['name']>={playlist:'list',album:'disc-outline',mv:'videocam-outline'};
 export function SavedCatalogs({services,compact=false}:{services:Services;compact?:boolean}){
- const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),insets=useSafeAreaInsets(),library=useSyncExternalStore(services.library.subscribe,services.library.getSnapshot);
+ const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),insets=useSafeAreaInsets(),library=useSyncExternalStore(services.library.subscribe,services.library.getSnapshot);
  const [kind,setKind]=useState<CatalogKind|null>(null),[platform,setPlatform]=useState<OnlinePlatform|'all'>('all'),[selected,setSelected]=useState<CatalogFavorite|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const items=library.catalogFavorites??[],shown=items.filter(item=>item.kind===kind&&(platform==='all'||item.platform===platform));
  const pill={minHeight:compact?38:controls.hit,paddingHorizontal:compact?12:14,flexDirection:'row' as const,alignItems:'center' as const,gap:6,borderRadius:20,backgroundColor:s.card,borderWidth:1,borderColor:s.cardBorder};

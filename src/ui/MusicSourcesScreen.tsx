@@ -6,12 +6,12 @@ import {NavidromeSettings} from './NavidromeSettings.tsx';
 import {SourceSettings} from './SourceSettings.tsx';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 
 type SourceTab='lx'|'navidrome';
 
 export function MusicSourcesScreen({services}:{services:Services}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const sources=useSyncExternalStore(services.catalog.subscribe,services.catalog.getSnapshot);
   const navidromeAccounts=useSyncExternalStore(services.accounts.subscribe,services.accounts.getSnapshot);
   const [tab,setTab]=useState<SourceTab>('lx');

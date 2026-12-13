@@ -1,6 +1,6 @@
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme,useThemedStyles,type Theme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import {useState,useSyncExternalStore} from 'react';
 import {Pressable,StyleSheet,Switch,View,useWindowDimensions} from 'react-native';
 import type {Services} from '../app/services.ts';
@@ -9,7 +9,7 @@ import {EQPresetCard} from './EQPresetCard.tsx';
 import {builtInEQ} from '../domain/equalizer.ts';
 
 export function EqualizerSettings({services}:{services:Services}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),styles=useThemedStyles(makeStyles),value=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),styles=useThemedStyles(makeStyles),value=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
   const spectrumMeta=useSyncExternalStore(
     services.playback.spectrum.subscribe,
     ()=>{const sp=services.playback.spectrum.getSnapshot();return `${sp.supported?1:0}:${sp.headroomDB.toFixed(1)}`;},
@@ -54,7 +54,7 @@ export function EqualizerSettings({services}:{services:Services}){
   </View>;
 }
 const makeStyles=(theme:Theme)=>{
-  const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   return StyleSheet.create({
   root:{gap:14,paddingVertical:6},
   enableCard:{paddingHorizontal:16,paddingVertical:14,borderRadius:20,backgroundColor:s.card,borderWidth:1,borderColor:s.cardBorder},

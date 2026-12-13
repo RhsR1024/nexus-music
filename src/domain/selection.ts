@@ -1,4 +1,4 @@
-// Multi-select state for song lists (Sollin capture §4 / state contracts).
+// Multi-select state for song lists (page-scoped selection contracts).
 // The model keeps three facts explicit: the loaded collection (caller-owned),
 // the selected ids in tap order, and the total count used for 已选 N / 总数.
 // Actions read the selection in the order their contract requires:

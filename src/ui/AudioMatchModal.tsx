@@ -13,7 +13,7 @@ import { Modal } from './AdaptiveModal.tsx';
 import { Cover } from './Cover.tsx';
 import { Text, TextInput } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 
 export function AudioMatchModal({
   services,
@@ -25,7 +25,7 @@ export function AudioMatchModal({
   onClose: () => void;
 }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const insets = useSafeAreaInsets();
   const match = useSyncExternalStore(services.audioMatch.subscribe, services.audioMatch.getSnapshot);
   const [phrase, setPhrase] = useState('');

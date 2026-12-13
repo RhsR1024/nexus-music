@@ -20,11 +20,11 @@ import { PlatformLogo } from './PlatformLogo.tsx';
 import { PlatformSourceRoutingModal } from './PlatformSourceRoutingModal.tsx';
 import { Text, TextInput } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 
 export function NetworkCheckScreen({ services }: { services: Services }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const state = useSyncExternalStore(
     services.networkDiagnostics.subscribe,
     services.networkDiagnostics.getSnapshot,
@@ -177,7 +177,7 @@ export function NetworkCheckScreen({ services }: { services: Services }) {
 
   return (
     <View style={{ gap: 14, paddingTop: 4, paddingBottom: 24 }}>
-      {/* Top summary card matching Wayferar-Music structure with Sollin polish */}
+      {/* Top summary card with clean translucent visual polish */}
       <View
         testID="network-check-summary-card"
         style={[

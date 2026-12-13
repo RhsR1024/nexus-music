@@ -5,11 +5,11 @@ import type { Services } from '../app/services.ts';
 import type { CarIntegrationStatus } from '../platform/carIntegration.ts';
 import { Text } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 
 export function CarPlaySiriSettings({ services }: { services: Services }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const [status, setStatus] = useState<CarIntegrationStatus | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [message, setMessage] = useState('');

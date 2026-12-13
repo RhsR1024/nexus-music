@@ -214,7 +214,7 @@ export class OfflineDownloadStore {
     if(item.status==='queued')await this.update(id,{status:'paused',partialBytes:Math.max(0,this.options.files.partialSize(item.fileName)),error:undefined});
     await this.runs.get(id);
   }
-  /** Sollin E-1301: cancelling keeps the record as 下载已取消 for later retry. */
+  /** Cancelling keeps the record as 下载已取消 for later retry. */
   async cancel(id:string){
     const item=this.items.find(value=>value.id===id);if(!item||item.status==='completed')return;
     // The transfer's abort handler consumes this intent before committing its
@@ -229,7 +229,7 @@ export class OfflineDownloadStore {
   async retry(id:string){const item=this.items.find(value=>value.id===id);if(!item)throw new Error('下载任务不存在');if(item.status==='completed')return;await this.update(id,{status:'queued',bytes:0,partialBytes:undefined,error:undefined,digest:undefined});this.pauseRequested.delete(id);this.cancelRequested.delete(id);return this.start(id);}
   async pauseAll(){await Promise.all(this.items.filter(item=>item.status==='queued'||item.status==='downloading').map(item=>this.pause(item.id)));}
   async resumeAll(){await Promise.all(this.items.filter(item=>item.status==='queued'||item.status==='paused').map(item=>this.resume(item.id)));}
-  /** Sollin E-1302: 全部取消 ends unfinished work but keeps their records. */
+  /** 全部取消 ends unfinished work but keeps their records. */
   async cancelAll(){await Promise.all(this.items.filter(item=>['queued','downloading','paused'].includes(item.status)).map(item=>this.cancel(item.id)));}
   async cancelPending(){await Promise.all(this.items.filter(item=>item.status!=='completed').map(item=>this.remove(item.id)));}
   async remove(id:string){

@@ -305,7 +305,7 @@ private final class MusicWebLoginSession: NSObject, WKNavigationDelegate, WKUIDe
       // presentation offers only an unsupported QQ-app launch in this host.
       webView.customUserAgent = daily ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" : "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
     } else if provider == "wy" {
-      // Align with Sollin: Chrome mobile UA keeps NetEase on /m/login and avoids iOS app-handoff dead ends.
+      // Chrome mobile UA keeps NetEase on /m/login and avoids iOS app-handoff dead ends.
       webView.customUserAgent = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
     } else if provider == "qishui" {
       // Desktop UA keeps music.douyin.com/qishui on the official Douyin QR-code login experience.

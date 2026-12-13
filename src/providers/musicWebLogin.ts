@@ -2,6 +2,7 @@ import type {MusicAccount, MusicAccounts, MusicSession} from './musicAccounts.ts
 import {MusicAuthError,type MusicAuthEvent,type MusicAuthFlow} from './musicAuth.ts';
 import type {NeteaseAccountProfileClient} from './neteaseAccountProfile.ts';
 import {parseQQCookiePayload,type QQAccountProfileClient} from './qqAccountProfile.ts';
+import {validQQDailyKey} from './qqDaily.ts';
 
 export type MusicWebLoginProvider='wy'|'tx'|'qishui';
 // Official QQ Connect entry from Q-music-android 5db858f/login.ts. Use its
@@ -87,12 +88,12 @@ function eventFromNativeError(error:unknown):MusicAuthEvent<Record<string,unknow
 export class MusicWebLoginCoordinator {
   private readonly native:MusicWebAuthNative;
   private readonly flow:Pick<MusicAuthFlow<Record<string,unknown>>,'start'|'cancel'|'subscribe'|'getSnapshot'>;
-  private readonly accounts:Pick<MusicAccounts,'save'>;
+  private readonly accounts:Pick<MusicAccounts,'save'>&Partial<Pick<MusicAccounts,'getSnapshot'|'session'>>;
   private readonly profile:NeteaseAccountProfileClient;
   private readonly qqProfile?:QQAccountProfileClient;
   private readonly hash:(value:string)=>Promise<string>;
   private readonly uuid:()=>string;
-  constructor(dependencies:{native:MusicWebAuthNative;flow:Pick<MusicAuthFlow<Record<string,unknown>>,'start'|'cancel'|'subscribe'|'getSnapshot'>;accounts:Pick<MusicAccounts,'save'>;profile:NeteaseAccountProfileClient;qqProfile?:QQAccountProfileClient;hash:(value:string)=>Promise<string>;uuid:()=>string}){
+  constructor(dependencies:{native:MusicWebAuthNative;flow:Pick<MusicAuthFlow<Record<string,unknown>>,'start'|'cancel'|'subscribe'|'getSnapshot'>;accounts:Pick<MusicAccounts,'save'>&Partial<Pick<MusicAccounts,'getSnapshot'|'session'>>;profile:NeteaseAccountProfileClient;qqProfile?:QQAccountProfileClient;hash:(value:string)=>Promise<string>;uuid:()=>string}){
     this.native=dependencies.native;this.flow=dependencies.flow;this.accounts=dependencies.accounts;this.profile=dependencies.profile;this.hash=dependencies.hash;this.uuid=dependencies.uuid;
     this.qqProfile=dependencies.qqProfile;
   }
@@ -116,11 +117,34 @@ export class MusicWebLoginCoordinator {
           const username=provider==='wy'?`netease:${profile.userId}`:`qq:2:${profile.userId}`;
           const accountId=await this.hash(JSON.stringify([provider,username]));
           if(!active)return;
-          const session:MusicWebSession=Object.freeze({version:1,platform:provider,accountId,userId:profile.userId,cookies});
-          const avatar='avatar' in profile&&typeof profile.avatar==='string'?profile.avatar:undefined;
+          const existing=provider==='tx'?this.accounts.getSnapshot?.().find(item=>item.id===accountId):undefined;
+          let preservedDailyKey:string|undefined;
+          if(provider==='tx'&&existing&&this.accounts.session){
+            try{
+              const previous=await this.accounts.session(accountId);
+              if(!active)return;
+              if(previous.qqDailyKeyOwner===accountId&&validQQDailyKey(previous.qqDailyKey)){
+                preservedDailyKey=previous.qqDailyKey;
+              }
+            }catch{/* Previous session missing or unreadable; proceed with fresh login. */}
+          }
+          const session:MusicWebSession=Object.freeze({
+            version:1,
+            platform:provider,
+            accountId,
+            userId:profile.userId,
+            cookies,
+            ...(preservedDailyKey?{qqDailyKey:preservedDailyKey,qqDailyKeyOwner:accountId}:{}),
+          });
+          const avatar=('avatar' in profile&&typeof profile.avatar==='string'?profile.avatar:undefined)??existing?.avatar;
+          const capabilities=provider==='wy'
+            ?(['daily','fm'] as const)
+            :preservedDailyKey
+              ?([...new Set([...(existing?.capabilities??[]),'daily' as const])])
+              :(existing?.capabilities.filter(cap=>cap!=='daily')??[]);
           // Authorization remains waiting/cancellable through the store's own
           // hash and both writes. Success is published only after commit.
-          const account=await this.accounts.save({platform:provider,label:provider==='wy'?'网易云音乐':'QQ 音乐',username,displayName:profile.nickname,...(avatar?{avatar}:{}),capabilities:provider==='wy'?['daily','fm']:[]},session,controller.signal);
+          const account=await this.accounts.save({platform:provider,label:provider==='wy'?'网易云音乐':'QQ 音乐',username,displayName:profile.nickname,...(avatar?{avatar}:{}),capabilities},session,controller.signal);
           if(active)emit({type:'success',value:{account,session}});
         }
         catch(error){emit({type:'error',error});}

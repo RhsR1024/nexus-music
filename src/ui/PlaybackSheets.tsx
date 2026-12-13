@@ -6,14 +6,14 @@ import {trackKey,type Track} from '../domain/track.ts';
 import {lyricOffset} from '../lyrics/settings.ts';
 import {Text} from './Typography.tsx';
 import {useTheme, type Theme} from './theme.tsx';
-import {sollinTokens, space} from './tokens.ts';
+import {surfaceTokens, space} from './tokens.ts';
 import {customSleepSeconds,sleepCountdown} from '../playback/sleep.ts';
 
 const rates=[0.5,0.75,1,1.25,1.5,2,3] as const;
 const presets=[15,30,45,60,90] as const;
 
 function chipStyle(selected:boolean,theme:Theme,wide=false){
-  const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   return [stylesChip.base,wide&&stylesChip.wide,{backgroundColor:selected?(s.dark?'rgba(232,61,86,0.22)':'#F7DFE2'):s.cardElevated,borderColor:selected?s.accent:s.cardBorder}];
 }
 const stylesChip=StyleSheet.create({
@@ -22,7 +22,7 @@ const stylesChip=StyleSheet.create({
 });
 
 export function RatePanel({services,onBack}:{services:Services;onBack:()=>void}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),styles=makeStyles(theme);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),styles=makeStyles(theme);
   const preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
   const [error,setError]=useState('');
   const apply=(rate:number)=>{void services.playback.setRate(rate).then(()=>setError('')).catch(()=>setError('倍速未保存，请重试'));};
@@ -46,7 +46,7 @@ export function RatePanel({services,onBack}:{services:Services;onBack:()=>void})
 }
 
 function Wheel({values,index,onChange,label,theme}:{values:number[];index:number;onChange:(value:number)=>void;label:string;theme:Theme}){
-  const ref=useRef<ScrollView>(null),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),styles=makeStyles(theme),item=36;
+  const ref=useRef<ScrollView>(null),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),styles=makeStyles(theme),item=36;
   useEffect(()=>{ref.current?.scrollTo({y:index*item,animated:false});},[index]);
   const select=(next:number)=>onChange(values[Math.max(0,Math.min(values.length-1,next))]??0);
   const settle=(event:NativeSyntheticEvent<NativeScrollEvent>)=>select(Math.round(event.nativeEvent.contentOffset.y/item));
@@ -59,7 +59,7 @@ function Wheel({values,index,onChange,label,theme}:{values:number[];index:number
 }
 
 export function SleepPanel({services,onBack}:{services:Services;onBack:()=>void}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),styles=makeStyles(theme);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),styles=makeStyles(theme);
   const sleep=useSyncExternalStore(services.playback.sleep.subscribe,services.playback.sleep.getSnapshot);
   const playback=useSyncExternalStore(services.playback.controller.subscribeMeta,services.playback.controller.getMetaSnapshot);
   const [custom,setCustom]=useState(false),[hours,setHours]=useState(0),[minutes,setMinutes]=useState(30),[now,setNow]=useState(Date.now()),[error,setError]=useState('');
@@ -99,7 +99,7 @@ export function SleepPanel({services,onBack}:{services:Services;onBack:()=>void}
 }
 
 export function LyricOffsetPanel({services,track,onBack}:{services:Services;track:Track;onBack:()=>void}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),styles=makeStyles(theme);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),styles=makeStyles(theme);
   const preferences=useSyncExternalStore(services.preferences.subscribe,services.preferences.getSnapshot);
   const [scope,setScope]=useState<'track'|'global'>('track'),[error,setError]=useState('');
   const key=trackKey(track.origin),effective=lyricOffset(preferences.lyricOffsetMs,preferences.lyricOffsets,key);
@@ -131,7 +131,7 @@ export function LyricOffsetPanel({services,track,onBack}:{services:Services;trac
 }
 
 const makeStyles=(theme:Theme)=>{
-  const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   return StyleSheet.create({
   root:{flexGrow:1,backgroundColor:'transparent',paddingHorizontal:20,paddingBottom:space.xxl,gap:12},
   topRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:12},

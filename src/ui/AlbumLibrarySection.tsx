@@ -11,7 +11,7 @@ import {
 import { Cover } from './Cover.tsx';
 import { Text, TextInput } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 
 function formatMins(ms: number) {
   if (!ms || ms <= 0) return '';
@@ -20,7 +20,7 @@ function formatMins(ms: number) {
 
 export function AlbumLibrarySection({ services }: { services: Services }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const library = useSyncExternalStore(services.library.subscribe, services.library.getSnapshot);
   const localFiles = useSyncExternalStore(services.localAudio.subscribe, services.localAudio.getSnapshot);
 

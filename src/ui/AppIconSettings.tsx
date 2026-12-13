@@ -11,7 +11,7 @@ import {
 } from '../domain/appIcons.ts';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {radius,sollinTokens,space} from './tokens.ts';
+import {radius,surfaceTokens,space} from './tokens.ts';
 
 interface AppIconSnapshot {
   supported:boolean;
@@ -39,7 +39,7 @@ function nativeModule(){
 }
 
 export function AppIconSettings(){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),native=useRef(nativeModule()).current,mounted=useRef(true);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),native=useRef(nativeModule()).current,mounted=useRef(true);
   const [snapshot,setSnapshot]=useState<AppIconSnapshot|undefined>(),[busy,setBusy]=useState<NexusAppIconID|null>(null),[error,setError]=useState(''),[gridWidth,setGridWidth]=useState(0);
   const itemWidth=gridWidth>0?Math.floor((gridWidth-24)/3):88;
 

@@ -12,7 +12,7 @@ import { Modal, usePresentationVisible } from './AdaptiveModal.tsx';
 import { Cover } from './Cover.tsx';
 import { Text } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { controls, space, radius, sollinTokens } from './tokens.ts';
+import { controls, space, radius, surfaceTokens } from './tokens.ts';
 
 type Phase = 'loading' | 'ready' | 'error' | 'blocked';
 type MediaState = 'none' | 'playing' | 'paused' | 'suspended' | 'unknown';
@@ -65,7 +65,7 @@ function Page({
   onSwitchVideo: (next: VideoItem) => void;
 }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const visible = usePresentationVisible();
   const playback = useSyncExternalStore(services.playback.controller.subscribeMeta, services.playback.controller.getMetaSnapshot);
 

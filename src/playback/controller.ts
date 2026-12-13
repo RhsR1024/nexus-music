@@ -56,14 +56,14 @@ export interface PlaybackState {
   buffering: boolean;
   media: ResolvedMedia | null;
   diagnostics: readonly PlaybackTraceRun[];
-  // Page-scoped queue lock (Sollin §5): hides per-row queue edits. Only an
+  // Page-scoped queue lock: hides per-row queue edits. Only an
   // external rebuild — a play() with different entries — restores editing;
   // natural advancement and in-queue selection keep the lock.
   queueLocked: boolean;
 }
 
 // Resolution failures while the user wants to play can skip to the next entry
-// (Sollin E-1272). The session installs a handler that advances through its
+// Auto-advance guard: the session installs a handler that advances through its
 // normal repeat/shuffle path; returning true suppresses the local error state.
 export type ResolveFailureHandler = (queue: QueueState) => boolean | Promise<boolean>;
 

@@ -8,9 +8,9 @@ import type {Track} from '../domain/track.ts';
 import {Cover} from './Cover.tsx';
 import {PlaylistPicker} from './PlaylistPicker.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 export function DeviceMediaLibrary({services}:{services:Services}) {
-  const theme=useTheme(),p=theme.palette,s=sollinTokens(theme.mode,p.accent,theme.appearance),{width}=useWindowDimensions(),store=services.deviceMedia,state=useSyncExternalStore(store.subscribe,store.getSnapshot);
+  const theme=useTheme(),p=theme.palette,s=surfaceTokens(theme.mode,p.accent,theme.appearance),{width}=useWindowDimensions(),store=services.deviceMedia,state=useSyncExternalStore(store.subscribe,store.getSnapshot);
   const [open,setOpen]=useState(false),[query,setQuery]=useState(''),[mode,setMode]=useState<'songs'|'albums'|'artists'>('songs'),[group,setGroup]=useState<string|null>(null),[adding,setAdding]=useState<readonly Track[]>(),[message,setMessage]=useState('');
   useEffect(()=>{if(open)void store.checkAuthorization().then(status=>{if(status==='authorized')return store.search(query);}).catch(()=>setMessage('无法读取媒体库权限'));},[open]);
   const groupKey=(track:Track)=>mode==='albums'?JSON.stringify([track.album||'未知专辑',track.metadata.albumArtist??track.artist]):track.artist;

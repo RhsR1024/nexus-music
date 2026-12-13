@@ -1,13 +1,13 @@
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme,useThemedStyles,type Theme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import {useState,useSyncExternalStore} from 'react';
 import { Pressable, ScrollView, StyleSheet} from 'react-native';
 import type {Services} from '../app/services.ts';
 import type {Track} from '../domain/track.ts';
 import {defaultDevicePlaylistId} from '../domain/devicePlaylist.ts';
 
-// Device-only picker (Sollin E-1248/E-1250): lists only local playlists,
+// Device-only picker: lists only local playlists,
 // excludes the default 我喜欢的, prompts creating one when none exists, and
 // closes after submitting — unlike the library picker on the search page.
 export function LocalPlaylistPicker({services,tracks,visible,onClose,onAdded}:{services:Services;tracks:readonly Track[];visible:boolean;onClose:()=>void;onAdded?:(playlistTitle:string)=>void}) {
@@ -35,4 +35,4 @@ export function LocalPlaylistPicker({services,tracks,visible,onClose,onAdded}:{s
       {!!error&&<Text style={styles.caption}>{error}</Text>}
     </ScrollView>;
 }
-const makeStyles=(theme:Theme)=>{const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);return StyleSheet.create({root:{flex:1,backgroundColor:theme.palette.background[0]},content:{padding:24,paddingTop:24,gap:16},title:{color:s.ink,fontSize:24,fontWeight:'700'},caption:{color:s.muted,fontSize:13,lineHeight:20},action:{color:s.accent,fontSize:15,fontWeight:'600'},text:{color:s.ink,fontSize:15,fontWeight:'500'},button:{padding:16,borderRadius:16,backgroundColor:s.card,borderWidth:1,borderColor:s.cardBorder},disabled:{opacity:.5},input:{color:s.ink,backgroundColor:s.inputBg,borderWidth:1,borderColor:s.cardBorder,padding:14,borderRadius:14,fontSize:15}});};
+const makeStyles=(theme:Theme)=>{const s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);return StyleSheet.create({root:{flex:1,backgroundColor:theme.palette.background[0]},content:{padding:24,paddingTop:24,gap:16},title:{color:s.ink,fontSize:24,fontWeight:'700'},caption:{color:s.muted,fontSize:13,lineHeight:20},action:{color:s.accent,fontSize:15,fontWeight:'600'},text:{color:s.ink,fontSize:15,fontWeight:'500'},button:{padding:16,borderRadius:16,backgroundColor:s.card,borderWidth:1,borderColor:s.cardBorder},disabled:{opacity:.5},input:{color:s.ink,backgroundColor:s.inputBg,borderWidth:1,borderColor:s.cardBorder,padding:14,borderRadius:14,fontSize:15}});};

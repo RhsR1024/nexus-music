@@ -1,6 +1,6 @@
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme,useThemedStyles,type Theme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import {useState,useSyncExternalStore} from 'react';
 import {Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import {LinearGradient} from 'expo-linear-gradient';
@@ -27,7 +27,7 @@ export function PlaylistPicker({
   inline?:boolean;
   onAdded?:(playlistTitle:string)=>void;
 }){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),insets=useSafeAreaInsets();
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),insets=useSafeAreaInsets();
   const styles=useThemedStyles(makeStyles);
   const library=useSyncExternalStore(services.library.subscribe,services.library.getSnapshot);
   const [name,setName]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -97,7 +97,7 @@ export function PlaylistPicker({
 }
 
 const makeStyles=(theme:Theme)=>{
-  const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const soft=s.dark?'rgba(255,255,255,0.08)':'rgba(255,255,255,0.52)';
   return StyleSheet.create({
     root:{flex:1},

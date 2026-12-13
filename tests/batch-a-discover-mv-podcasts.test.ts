@@ -7,7 +7,7 @@ import { NeteasePodcastsProvider } from '../src/providers/neteasePodcasts.ts';
 const sha = async () => '0'.repeat(40);
 const md5 = async () => '0'.repeat(32);
 
-test('DiscoveryProvider.featured parses Sollin NetEase homepage blocks, toplists, new songs, high quality, categories, and MVs', async () => {
+test('DiscoveryProvider.featured parses NetEase homepage blocks, toplists, new songs, high quality, categories, and MVs', async () => {
   const signal = new AbortController().signal;
   const http = async (url: string) => {
     if (url.includes('/weapi/homepage/block/page')) {

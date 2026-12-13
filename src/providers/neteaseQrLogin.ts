@@ -1,5 +1,5 @@
 // Official NetEase QR login protocol (/weapi/login/qrcode/unikey & /weapi/login/qrcode/client/login)
-// matching Sollin's _NeteaseQrLoginPageState, with 100% local QR PNG rendering (no third-party QR image server).
+// Official NetEase QR login state flow with 100% local QR PNG rendering (no third-party QR image server).
 import { encodeQrPngDataUri } from '../domain/qrPng.ts';
 import { bounded, throwIfAborted } from './async.ts';
 import { HTTPResponseError, parseProviderJSON, type HTTPRequest } from './http.ts';

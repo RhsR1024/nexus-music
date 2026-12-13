@@ -24,12 +24,13 @@ import { QishuiImport } from './QishuiImport.tsx';
 import { TrackPlaybackIndicator, useTrackPlaybackState } from './TrackPlaybackIndicator.tsx';
 import { Text, TextInput } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 
 type QishuiTab = 'featured' | 'roam' | 'playlists';
 type ModeFilter = 'all' | QishuiModeCategory;
 type PersonalSheet =
   | null
+  | { kind: 'recommended' }
   | { kind: 'liked' }
   | { kind: 'recent' }
   | { kind: 'playlists' }
@@ -48,7 +49,7 @@ const MODE_FILTERS: readonly { id: ModeFilter; label: string }[] = [
 
 export function QishuiDiscoverSection({ services }: { services: Services }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const insets = useSafeAreaInsets();
   const softSurface = s.dark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.52)';
   const segmentTrack = s.dark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.34)';
@@ -83,6 +84,7 @@ export function QishuiDiscoverSection({ services }: { services: Services }) {
 
   // Real authenticated Qishui PC cloud data (merged cleanly into existing Personal Hub & Playlists UI)
   const [cloudPlaylists, setCloudPlaylists] = useState<readonly QishuiCloudPlaylistSummary[]>([]);
+  const [cloudRecommended, setCloudRecommended] = useState<readonly QishuiCloudPlaylistSummary[]>([]);
   const [cloudRecent, setCloudRecent] = useState<readonly Track[]>([]);
   const [cloudFavTracks, setCloudFavTracks] = useState<readonly Track[]>([]);
   const [cloudCharts, setCloudCharts] = useState<readonly QishuiChartSummary[]>([]);
@@ -146,13 +148,19 @@ export function QishuiDiscoverSection({ services }: { services: Services }) {
     };
   }, [activeMode.id]);
 
-  // Load real Qishui PC charts & (when logged in) cloud playlists / recent plays / favorite tracks
+  // Load real Qishui PC charts, official recommended playlists & (when logged in) cloud playlists / recent plays / favorite tracks
   useEffect(() => {
     const ctrl = new AbortController();
     void services.qishui
       .fetchCharts(ctrl.signal)
       .then(charts => {
         if (!ctrl.signal.aborted) setCloudCharts(charts.slice(0, 6));
+      })
+      .catch(() => {});
+    void services.qishui
+      .fetchRecommendedPlaylists(ctrl.signal)
+      .then(items => {
+        if (!ctrl.signal.aborted) setCloudRecommended(items.slice(0, 18));
       })
       .catch(() => {});
 
@@ -370,7 +378,7 @@ export function QishuiDiscoverSection({ services }: { services: Services }) {
 
   return (
     <View testID="qishui-discover-section" style={{ gap: 14, paddingBottom: 20 }}>
-      {/* Preserve existing Sollin-aligned 3-segment switcher: 精选 | 漫游 | 歌单 */}
+      {/* Compact 3-segment switcher: 精选 | 漫游 | 歌单 */}
       <View style={{ flexDirection: 'row', padding: 3, borderRadius: 24, backgroundColor: segmentTrack }}>
         {([
           ['featured', '精选'],
@@ -396,22 +404,62 @@ export function QishuiDiscoverSection({ services }: { services: Services }) {
         })}
       </View>
 
-      {/* Personal Hub strip: 喜欢的歌 · 我的歌单 · 最近播放 */}
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      {/* Unified Qishui quick-action bar: 汽水推荐 · 随心电台 · 喜欢的歌 · 我的歌单 · 最近播放 */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 2 }}>
         {[
-          { id: 'liked' as const, label: '喜欢的歌', count: `${mergedLiked.length} 首`, icon: 'heart' as const, color: '#E84C78' },
-          { id: 'playlists' as const, label: '我的歌单', count: `${totalPlaylistsCount} 个`, icon: 'albums' as const, color: '#00B886' },
-          { id: 'recent' as const, label: '最近播放', count: `${mergedRecent.length} 首`, icon: 'time' as const, color: '#5A78E6' },
+          {
+            id: 'recommend' as const,
+            label: '汽水推荐',
+            count: cloudRecommended.length ? `${cloudRecommended.length} 歌单` : '每日精选',
+            icon: 'sparkles' as const,
+            color: '#00A882',
+            onPress: () => setSheet({ kind: 'recommended' }),
+          },
+          {
+            id: 'radio' as const,
+            label: '随心电台',
+            count: activeMode.title,
+            icon: 'radio' as const,
+            color: '#F07832',
+            onPress: () => {
+              setSubTab('roam');
+              selectAndPlayMode(activeMode);
+            },
+          },
+          {
+            id: 'liked' as const,
+            label: '喜欢的歌',
+            count: `${mergedLiked.length} 首`,
+            icon: 'heart' as const,
+            color: '#E84C78',
+            onPress: () => setSheet({ kind: 'liked' }),
+          },
+          {
+            id: 'playlists' as const,
+            label: '我的歌单',
+            count: `${totalPlaylistsCount} 个`,
+            icon: 'albums' as const,
+            color: '#00B886',
+            onPress: () => setSheet({ kind: 'playlists' }),
+          },
+          {
+            id: 'recent' as const,
+            label: '最近播放',
+            count: `${mergedRecent.length} 首`,
+            icon: 'time' as const,
+            color: '#5A78E6',
+            onPress: () => setSheet({ kind: 'recent' }),
+          },
         ].map(hub => (
           <Pressable
             key={hub.id}
             testID={`qishui-hub-${hub.id}`}
             accessibilityRole="button"
-            onPress={() => setSheet({ kind: hub.id })}
+            onPress={hub.onPress}
             style={{
-              flex: 1,
+              width: 92,
               paddingVertical: 11,
-              paddingHorizontal: 10,
+              paddingHorizontal: 8,
               borderRadius: 16,
               backgroundColor: softSurface,
               borderWidth: 1,
@@ -427,7 +475,7 @@ export function QishuiDiscoverSection({ services }: { services: Services }) {
             <Text numberOfLines={1} style={{ color: s.muted, fontSize: 11 }}>{hub.count}</Text>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
 
       {subTab === 'featured' && (
         <>
@@ -594,7 +642,33 @@ export function QishuiDiscoverSection({ services }: { services: Services }) {
             )}
           </View>
 
-          {/* Official Qishui PC Charts (if returned by /luna/pc/discover) */}
+          {/* Official Qishui PC Recommended Playlists (from POST /luna/pc/discover/mix) */}
+          {cloudRecommended.length > 0 && (
+            <View style={{ gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={{ color: s.ink, fontSize: 18, fontWeight: '700' }}>汽水推荐歌单</Text>
+                <Pressable accessibilityRole="button" onPress={() => setSheet({ kind: 'recommended' })}>
+                  <Text style={{ color: s.accent, fontSize: 12.5, fontWeight: '600' }}>全部</Text>
+                </Pressable>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                {cloudRecommended.slice(0, 10).map(pl => (
+                  <Pressable
+                    key={pl.id}
+                    accessibilityRole="button"
+                    onPress={() => void openCloudPlaylist(pl)}
+                    style={{ width: 146, padding: 9, borderRadius: 16, backgroundColor: softSurface, borderWidth: 1, borderColor: s.cardBorder, gap: 6 }}
+                  >
+                    <Cover services={services} url={pl.artwork} size={126} radius={12} fallbackText={pl.title} />
+                    <Text numberOfLines={2} style={{ color: s.ink, fontSize: 13.5, fontWeight: '700', lineHeight: 18 }}>{pl.title}</Text>
+                    <Text numberOfLines={1} style={{ color: s.muted, fontSize: 11 }}>{pl.trackCount ? `${pl.trackCount} 首` : '汽水推荐'}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          )}
+
+          {/* Official Qishui PC Charts (from POST /luna/pc/discover) */}
           {cloudCharts.length > 0 && (
             <View style={{ gap: 10 }}>
               <Text style={{ color: s.ink, fontSize: 18, fontWeight: '700' }}>汽水官方榜单</Text>
@@ -836,7 +910,8 @@ export function QishuiDiscoverSection({ services }: { services: Services }) {
                 <Ionicons name="chevron-back" size={22} color={s.ink} />
               </Pressable>
               <Text numberOfLines={1} style={{ flex: 1, fontSize: 20, fontWeight: '700', color: s.ink }}>
-                {sheet?.kind === 'liked' ? '汽水 · 喜欢的歌'
+                {sheet?.kind === 'recommended' ? '汽水 · 推荐歌单'
+                  : sheet?.kind === 'liked' ? '汽水 · 喜欢的歌'
                   : sheet?.kind === 'recent' ? '汽水 · 最近播放'
                   : sheet?.kind === 'playlists' ? '汽水 · 我的歌单'
                   : sheet?.kind === 'bound' ? sheet.playlist.title
@@ -865,6 +940,45 @@ export function QishuiDiscoverSection({ services }: { services: Services }) {
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + (trackPlayback.hasCurrentTrack ? 96 : 36), 96), gap: 6 }}>
+              {sheet?.kind === 'recommended' && (
+                cloudRecommended.length > 0 ? (
+                  cloudRecommended.map(pl => (
+                    <Pressable
+                      key={`rec-${pl.id}`}
+                      accessibilityRole="button"
+                      onPress={() => void openCloudPlaylist(pl)}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: softSurface }}
+                    >
+                      <Cover services={services} url={pl.artwork} size={52} radius={10} fallbackText={pl.title} />
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text numberOfLines={1} style={{ color: s.ink, fontSize: 15, fontWeight: '700' }}>{pl.title}</Text>
+                        <Text style={{ color: s.muted, fontSize: 12 }}>{pl.trackCount ? `${pl.trackCount} 首 · 汽水官方推荐` : '汽水官方推荐歌单'}</Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={17} color={s.subtle} />
+                    </Pressable>
+                  ))
+                ) : (
+                  QISHUI_CURATED_COLLECTIONS.map(col => (
+                    <Pressable
+                      key={`rec-curated-${col.id}`}
+                      accessibilityRole="button"
+                      onPress={() => void openCuratedCollection(col)}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: softSurface }}
+                    >
+                      <View style={{ width: 52, height: 52, borderRadius: 10, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+                        <LinearGradient colors={[col.gradient[0], col.gradient[1]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+                        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>{col.tag}</Text>
+                      </View>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text numberOfLines={1} style={{ color: s.ink, fontSize: 15, fontWeight: '700' }}>{col.title}</Text>
+                        <Text numberOfLines={1} style={{ color: s.muted, fontSize: 12 }}>{col.subtitle}</Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={17} color={s.subtle} />
+                    </Pressable>
+                  ))
+                )
+              )}
+
               {sheet?.kind === 'playlists' && (
                 totalPlaylistsCount > 0 ? (
                   <>

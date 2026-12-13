@@ -3,10 +3,10 @@ import {Keyboard,Pressable,View} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import {trackSortOptions,type TrackSort} from '../domain/trackList.ts';
 export function TrackListTools({query,onQuery,sort,onSort,label='搜索列表歌曲歌手专辑'}:{query:string;onQuery:(value:string)=>void;sort:TrackSort;onSort:(value:TrackSort)=>void;label?:string}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),[expanded,setExpanded]=useState(false);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),[expanded,setExpanded]=useState(false);
   return <View style={{gap:8}}>
     <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
       <View style={{flex:1,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,minHeight:40,borderRadius:16,backgroundColor:s.inputBg,borderWidth:1,borderColor:s.cardBorder}}>

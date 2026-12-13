@@ -20,7 +20,7 @@ import { RADIO_GLOBE_HTML } from '../src/providers/globalRadio.ts';
 import { defaults, validatePreferences } from '../src/app/preferences.ts';
 import { cleanBackupSettings } from '../src/storage/backupSettings.ts';
 
-test('NetEase banners retain up to 12 items matching Sollin carousel count', async () => {
+test('NetEase banners retain up to 12 items for homepage carousel', async () => {
   const banners = Array.from({ length: 15 }, (_, i) => ({
     bannerId: `b-${i}`,
     pic: `https://p1.music.126.net/banner-${i}.jpg`,

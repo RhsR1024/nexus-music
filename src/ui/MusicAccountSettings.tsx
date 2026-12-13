@@ -7,7 +7,7 @@ import type {MusicWebLoginProvider} from '../providers/musicWebLogin.ts';
 import {MusicAuthError} from '../providers/musicAuth.ts';
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import {QQDailyAuthorizationCard} from './QQDailyAuthorizationCard.tsx';
 import {KugouAccountCard} from './KugouAccountCard.tsx';
 import {kugouLoginBusy} from '../providers/kugouLoginCoordinator.ts';
@@ -22,7 +22,7 @@ import {Cover} from './Cover.tsx';
 type AccountPlatformTab='wy'|'tx'|'kg'|'qishui'|'bodian';
 
 export function MusicAccountSettings({services,active,onRevealQr}:{services:Services;active:boolean;onRevealQr:(bounds:{top:number;height:number})=>void}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const accounts=useSyncExternalStore(services.musicAccounts.subscribe,services.musicAccounts.getSnapshot);
   const insights=useSyncExternalStore(services.accountInsights.subscribe,services.accountInsights.getSnapshot);
   const qishuiAccount=useSyncExternalStore(services.qishuiAccount.subscribe,services.qishuiAccount.getSnapshot);

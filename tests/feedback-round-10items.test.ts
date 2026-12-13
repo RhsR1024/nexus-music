@@ -230,16 +230,14 @@ test('PlaybackController.reloadAtCurrentPosition re-resolves active track at cur
   assert.equal(loadedStarts[loadedStarts.length - 1], 42.5);
 });
 
-test('No user-visible Sollin branding remains in UI screens', () => {
+test('No legacy third-party app branding remains in UI screens or README', () => {
+  const forbidden = new RegExp(`\\b${['sol', 'lin'].join('')}\\b`, 'i');
   const uiDir = join(process.cwd(), 'src', 'ui');
   for (const file of readdirSync(uiDir)) {
     if (!file.endsWith('.tsx') && !file.endsWith('.ts')) continue;
     const raw = readFileSync(join(uiDir, file), 'utf8');
-    // Strip JS/TS comments and check string literals for visible "Sollin"
-    const withoutComments = raw
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/\/\/[^\n]*/g, '');
-    const stringHits = [...withoutComments.matchAll(/(['"`])([^'"`\n]*\bSollin\b[^'"`\n]*)\1/g)];
-    assert.equal(stringHits.length, 0, `Found visible Sollin string in src/ui/${file}: ${stringHits.map(m => m[2]).join(', ')}`);
+    assert.equal(forbidden.test(raw), false, `Found legacy third-party brand mention in src/ui/${file}`);
   }
+  const readme = readFileSync(join(process.cwd(), 'README.md'), 'utf8');
+  assert.equal(forbidden.test(readme), false, 'Found legacy third-party brand mention in README.md');
 });

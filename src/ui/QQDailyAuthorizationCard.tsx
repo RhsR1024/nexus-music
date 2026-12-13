@@ -7,10 +7,10 @@ import type {MusicAccount} from '../providers/musicAccounts.ts';
 import {decodeQQBaseInfoNick} from '../providers/qqAccountProfile.ts';
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 
 export function QQDailyAuthorizationCard({services,active,disabled}:{services:Services;active:boolean;disabled:boolean}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const auth=useSyncExternalStore(services.qqDailyAuthorization.subscribe,services.qqDailyAuthorization.getSnapshot);
   const accounts=useSyncExternalStore(services.musicAccounts.subscribe,services.musicAccounts.getSnapshot);
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[clearing,setClearing]=useState(false),[showResult,setShowResult]=useState(false);
@@ -60,7 +60,7 @@ export function QQDailyAuthorizationCard({services,active,disabled}:{services:Se
           <Text style={{fontSize:14.5,fontWeight:'700',color:s.ink}}>官方每日推荐授权</Text>
           {dailyAccounts.length>0&&<View style={{paddingHorizontal:7,paddingVertical:2,borderRadius:999,backgroundColor:okBg}}><Text style={{fontSize:10.5,fontWeight:'700',color:okColor}}>已授权</Text></View>}
         </View>
-        <Text style={{fontSize:12,lineHeight:17,color:s.muted}}>在官方 Skills 页面登录后点击「快速配置」生成或复制 qmk- 密钥，将自动捕获并绑定；私人雷达无需此授权。</Text>
+        <Text style={{fontSize:12,lineHeight:17,color:s.muted}}>在官方 Skills 页面登录后点击「快速配置」生成或复制 qmk- 密钥，可直连官方每日推荐与猜你喜欢电台；未配置时也会尝试通过已登录的 QQ 账号自动读取每日 30 首与雷达推荐。</Text>
       </View>
     </View>
 

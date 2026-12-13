@@ -2,7 +2,7 @@ import {useRef,useState} from 'react';
 import {PanResponder,StyleSheet,View} from 'react-native';
 import {Text} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 
 export const ALPHABET_LETTERS=['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','#'] as const;
 export type AlphabetLetter=typeof ALPHABET_LETTERS[number];
@@ -50,7 +50,7 @@ export function AlphabetIndexBar({
   activeLetter?:AlphabetLetter;
   onSelect:(letter:AlphabetLetter)=>void;
 }){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const [dragging,setDragging]=useState<AlphabetLetter|null>(null);
   const barLayout=useRef({y:0,height:1});
   const lastLetter=useRef<AlphabetLetter|null>(null);

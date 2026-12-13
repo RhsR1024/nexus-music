@@ -1,6 +1,6 @@
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme,useThemedStyles,type Theme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import { useState, useSyncExternalStore } from 'react';
 import {Alert, Pressable, StyleSheet, View} from 'react-native';
 import type { Services } from '../app/services.ts';
@@ -15,7 +15,7 @@ export function NavidromeSettings({services}:{services:Services}) {
     setBusy(true);setMessage('');try{await run();}catch(error){setMessage(error instanceof NavidromeError||error instanceof CredentialStorageError?error.message:'操作未完成，请检查连接配置或本机凭据存储');}finally{setBusy(false);}
   }
   const button=(label:string,action:()=>void,disabled=busy,accessibilityLabel=label)=><Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} disabled={disabled} onPress={action} style={[styles.button,disabled&&{opacity:.4}]}><Text style={styles.text}>{label}</Text></Pressable>;
-  return <View style={[styles.card,sollinTokens(theme.mode,theme.palette.accent,theme.appearance).cardShadow]}>
+  return <View style={[styles.card,surfaceTokens(theme.mode,theme.palette.accent,theme.appearance).cardShadow]}>
     <Text style={styles.title}>Navidrome 私人曲库</Text><Text style={styles.caption}>连接自己的 Subsonic / Navidrome 服务器。密码保存在本机钥匙串；支持星标与服务端歌单编辑。</Text>
     {accounts.map(account=><View key={account.id} style={styles.account}>
       <Text style={styles.text}>{account.username}</Text><Text style={styles.caption}>{account.url}</Text>
@@ -35,6 +35,6 @@ export function NavidromeSettings({services}:{services:Services}) {
   </View>;
 }
 const makeStyles=(theme:Theme)=>{
-  const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   return StyleSheet.create({card:{marginTop:10,padding:16,borderRadius:20,backgroundColor:s.card,borderWidth:1,borderColor:s.cardBorder,gap:10},title:{color:s.ink,fontSize:17,fontWeight:'700'},caption:{color:s.muted,fontSize:12,lineHeight:18},text:{color:s.ink,fontSize:13,fontWeight:'600'},button:{backgroundColor:s.chip,borderWidth:1,borderColor:s.chipBorder,borderRadius:19,paddingHorizontal:14,paddingVertical:10},row:{flexDirection:'row',flexWrap:'wrap',gap:8},input:{color:s.ink,backgroundColor:s.inputBg,borderColor:s.cardBorder,borderWidth:1,borderRadius:14,paddingHorizontal:14,paddingVertical:11,fontSize:13},account:{borderBottomWidth:StyleSheet.hairlineWidth,borderColor:s.hairline,paddingBottom:12,gap:6}});
 };

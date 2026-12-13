@@ -1,6 +1,6 @@
 import {CatalogFavoriteButton} from './CatalogFavoriteButton.tsx';
 import type {ArtistItem} from '../providers/artists.ts';
-import {controls,sollinTokens} from './tokens.ts';
+import {controls,surfaceTokens} from './tokens.ts';
 import {Text,TextInput} from './Typography.tsx';
 import {useTheme} from './theme.tsx';
 import {useEffect,useMemo,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
@@ -83,7 +83,7 @@ export function Discovery({
   openSources?:()=>void;
   bottomInset?:number;
 }){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),{width,fontScale}=useWindowDimensions();
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),{width,fontScale}=useWindowDimensions();
   const presented=usePresentationVisible();
   const [foreground,setForeground]=useState(AppState.currentState==='active');
   useEffect(()=>{const sub=AppState.addEventListener('change',next=>setForeground(next==='active'));return()=>sub.remove();},[]);
@@ -125,7 +125,7 @@ export function Discovery({
   const bannerScroll=useRef<ScrollView|null>(null),bannerDragging=useRef(false);
   const [category,setCategory]=useState<string>();
   const [items,setItems]=useState<readonly Item[]>([]),[more,setMore]=useState(false),[retryAppend,setRetryAppend]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(''),[link,setLink]=useState(''),[message,setMessage]=useState(''),[linkLoading,setLinkLoading]=useState(false),[importing,setImporting]=useState(false),[menuTrack,setMenuTrack]=useState<Track|null>(null);
-  // Batch selection (Sollin §4): scoped to the loaded detail rows, with the
+  // Batch selection: scoped to the loaded detail rows, with the
   // favorite store reading tap order and the queue reading list order.
   const [selection,setSelection]=useState<SelectionModel>(selectionNone),[picking,setPicking]=useState(false),[busy,setBusy]=useState(false);
   const [downloadReport,setDownloadReport]=useState<DownloadSubmission|null>(null);
@@ -393,7 +393,7 @@ export function Discovery({
     </View>}
 
     {view.kind==='bannerSongs'?<>
-      {/* Sollin _NeteaseStaticSongsPage: borderless artwork + title + 1 首 + Play/Shuffle + 歌曲 N */}
+      {/* Static songs view: borderless artwork + title + 1 首 + Play/Shuffle + 歌曲 N */}
       <View testID="netease-banner-song-page" style={{flexDirection:'row',alignItems:'center',gap:16,paddingTop:4}}>
         <View style={s.cardShadow}><Cover services={services} url={view.tracks[0]?.artwork??view.artwork} size={122} radius={16}/></View>
         <View style={{flex:1,gap:6}}>
@@ -422,7 +422,7 @@ export function Discovery({
         onAction={action=>{void runBatch(action);}}/>}
       {selection.active&&picking&&<PlaylistPicker inline services={services} tracks={selectionByListOrder(selection,shownRows,row=>row.key).map(row=>row.track)} visible onClose={()=>setPicking(false)} onAdded={title=>toast.show(`已添加 ${selectionCount(selection)} 首到 ${title}`)}/>}
     </>:view.kind==='detail'?<>
-      {/* Sollin 02-playlist.png: borderless floating artwork + metadata directly over warm blush ambient */}
+      {/* Playlist hero: borderless floating artwork + metadata directly over warm blush ambient */}
       <View style={{flexDirection:'row',alignItems:'center',gap:16,paddingTop:4}}>
         <View style={s.cardShadow}><Cover services={services} url={artistMetadata?.artwork??view.artwork} size={122} radius={16}/></View>
         <View style={{flex:1,gap:6}}>
@@ -443,7 +443,7 @@ export function Discovery({
         <Text style={{color:s.ink,fontSize:12,fontWeight:'700',marginTop:4}}>{descriptionOpen?'收起':'展开'}</Text>
       </Pressable>)}
 
-      {/* Sollin 02-playlist.png: two outlined pills (收藏歌单 / 刷新) + optional full import */}
+      {/* Two outlined pills (收藏歌单 / 刷新) + optional full import */}
       <View style={{flexDirection:'row',gap:10,flexWrap:'wrap',alignItems:'center'}}>
         {!view.rank&&initialCollection?.kind!=='artist'&&<CatalogFavoriteButton services={services} target={{kind:initialCollection?.kind==='album'?'album':'playlist',platform,id:view.id,title:albumMetadata?.title??view.title,...((albumMetadata?.artwork??view.artwork)?{artwork:albumMetadata?.artwork??view.artwork}:{}),...(albumMetadata?.author?{author:albumMetadata.author}:{}),...(albumMetadata?.released?{released:albumMetadata.released}:{}),...(detailDescription?{description:detailDescription}:{})}}/>}
         <Pressable accessibilityRole="button" accessibilityLabel={refreshLabel} accessibilityHint="重新读取当前分页，失败时保留已加载内容" onPress={()=>{void load();}} disabled={loading} style={{minHeight:40,paddingHorizontal:15,borderRadius:20,borderWidth:1,borderColor:outlineBorder,backgroundColor:s.dark?'rgba(255,255,255,0.06)':'rgba(255,255,255,0.22)',flexDirection:'row',alignItems:'center',gap:6,opacity:loading?.45:1}}>
@@ -465,7 +465,7 @@ export function Discovery({
       </View>}
       {publicAlbum&&initialCollection?.kind==='album'&&<Text testID="album-public-scope" style={{color:s.muted,fontSize:12,lineHeight:19}}>当前仅展示平台公开目录返回的曲目，不代表完整发行版。未返回的曲目不会导入。</Text>}
 
-      {/* Sollin 02-playlist.png: equal-width dual action buttons (#3A3333 dark charcoal + translucent white) */}
+      {/* Equal-width dual action buttons (#3A3333 dark charcoal + translucent white) */}
       {tracks.length>0&&<View style={{flexDirection:'row',gap:10,paddingTop:2}}>
         <Pressable accessibilityRole="button" accessibilityLabel="播放已加载歌曲" onPress={()=>services.playTracks(tracks,0)} style={{flex:1,minHeight:46,borderRadius:14,backgroundColor:playPrimaryBg,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,paddingHorizontal:12}}>
           <Ionicons name="play" size={16} color={playPrimaryInk}/>
@@ -491,7 +491,7 @@ export function Discovery({
         onAction={action=>{void runBatch(action);}}/>}
       {selection.active&&picking&&<PlaylistPicker inline services={services} tracks={selectionByListOrder(selection,shownRows,row=>row.key).map(row=>row.track)} visible onClose={()=>setPicking(false)} onAdded={title=>toast.show(`已添加 ${selectionCount(selection)} 首到 ${title}`)}/>}
     </>:<>
-      {/* Sollin 01-discover.png: clean display header + universal top-right Audio Match & Globe (全球电台) icons */}
+      {/* Clean display header + universal top-right Audio Match & Globe (全球电台) icons */}
       <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingTop:4}}>
         <Text accessibilityRole="header" style={{fontSize:30,fontWeight:'700',lineHeight:36,color:s.ink,letterSpacing:-0.5}}>发现</Text>
         <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
@@ -504,7 +504,7 @@ export function Discovery({
         </View>
       </View>
 
-      {/* Sollin-style compact platform dropdown + active LX source switcher directly below 发现 */}
+      {/* Compact platform dropdown + active LX source switcher directly below 发现 */}
       {(()=>{
         const activeChoice:DiscoverPlatformChoice=qishuiTab?'qishui':bodianTab?'bodian':platform;
         const activeMeta=platformOptions.find(opt=>opt.id===activeChoice)??platformOptions[0]!;
@@ -537,7 +537,7 @@ export function Discovery({
       })()}
 
       {qishuiTab?<QishuiDiscoverSection services={services}/>:bodianTab?<BodianDiscoverSection services={services} openAccounts={openAccounts}/>:<>
-      {/* Sollin borderless translucent 3-segment control: 精选 | 榜单 | 歌单 */}
+      {/* Borderless translucent 3-segment control: 精选 | 榜单 | 歌单 */}
       <View style={{flexDirection:'row',padding:3,borderRadius:24,backgroundColor:segmentTrack}}>
         {([['featured','精选'],['rankings','榜单'],['playlists','歌单']]as const).map(([kind,label])=>{
           const selected=view.kind===kind||(kind==='playlists'&&(view.kind==='categories'||view.kind==='artists'||view.kind==='albums'));
@@ -552,7 +552,7 @@ export function Discovery({
         type Shortcut={testID?:string;label:string;a11y:string;icon:React.ComponentProps<typeof Ionicons>['name'];active:boolean;onPress:()=>void};
         let shortcuts:Shortcut[]=[];
         if(platform==='wy'&&wySignedIn){
-          // Exact 15-item Sollin NetEase order requested by user
+          // Full 15-item NetEase capability bar
           shortcuts=[
             {testID:'discovery-wy-daily',label:'每日推荐',a11y:'网易云每日推荐',icon:'calendar-outline',active:accountFeature==='wy_daily',onPress:()=>setAccountFeature('wy_daily')},
             {testID:'discovery-wy-rec-playlists',label:'推荐歌单',a11y:'网易云推荐歌单',icon:'albums-outline',active:accountFeature==='wy_rec_playlists',onPress:()=>setAccountFeature('wy_rec_playlists')},
@@ -579,8 +579,10 @@ export function Discovery({
             {label:'歌单导入',a11y:'展开歌单导入',icon:'albums-outline',active:tools,onPress:()=>setTools(value=>!value)},
           ];
         }else if(platform==='tx'){
-          // Exact 6-item Sollin QQ Music capability bar
+          // Full 8-item QQ Music capability bar
           shortcuts=[
+            {testID:'discovery-tx-daily',label:'每日推荐',a11y:'QQ音乐每日推荐',icon:'calendar-outline',active:accountFeature==='tx_daily',onPress:()=>setAccountFeature('tx_daily')},
+            {testID:'discovery-tx-guess-like',label:'猜你喜欢',a11y:'QQ音乐猜你喜欢',icon:'heart-circle-outline',active:accountFeature==='tx_guess_like',onPress:()=>setAccountFeature('tx_guess_like')},
             {testID:'discovery-tx-liked',label:'我喜欢',a11y:'QQ音乐我喜欢',icon:'heart',active:accountFeature==='tx_liked',onPress:()=>setAccountFeature('tx_liked')},
             {testID:'discovery-tx-playlists',label:'个人歌单',a11y:'QQ音乐个人歌单',icon:'albums-outline',active:accountFeature==='tx_playlists',onPress:()=>setAccountFeature('tx_playlists')},
             {testID:'discovery-tx-radar',label:'雷达推荐',a11y:'QQ音乐雷达推荐',icon:'radio-outline',active:accountFeature==='tx_radar',onPress:()=>setAccountFeature('tx_radar')},
@@ -589,11 +591,14 @@ export function Discovery({
             {testID:'discovery-tx-home-feed',label:'个性首页',a11y:'QQ音乐个性首页',icon:'compass-outline',active:accountFeature==='tx_home_feed',onPress:()=>setAccountFeature('tx_home_feed')},
           ];
         }else if(platform==='kg'){
-          // Exact 4-item Sollin Kugou Music capability bar
+          // Full 7-item Kugou Music capability bar
           shortcuts=[
             {testID:'discovery-kg-daily',label:'每日推荐',a11y:'酷狗每日推荐',icon:'calendar-outline',active:accountFeature==='kg_daily',onPress:()=>setAccountFeature('kg_daily')},
+            {testID:'discovery-kg-fm',label:'私人漫游',a11y:'酷狗私人漫游',icon:'radio-outline',active:accountFeature==='kg_fm',onPress:()=>setAccountFeature('kg_fm')},
             {testID:'discovery-kg-liked',label:'我喜欢',a11y:'酷狗我喜欢',icon:'heart',active:accountFeature==='kg_liked',onPress:()=>setAccountFeature('kg_liked')},
             {testID:'discovery-kg-playlists',label:'个人歌单',a11y:'酷狗个人歌单',icon:'albums-outline',active:accountFeature==='kg_playlists',onPress:()=>setAccountFeature('kg_playlists')},
+            {testID:'discovery-kg-recent',label:'最近播放',a11y:'酷狗最近播放',icon:'time-outline',active:accountFeature==='kg_recent',onPress:()=>setAccountFeature('kg_recent')},
+            {testID:'discovery-kg-rec-playlists',label:'推荐歌单',a11y:'酷狗推荐歌单',icon:'musical-notes-outline',active:accountFeature==='kg_rec_playlists',onPress:()=>setAccountFeature('kg_rec_playlists')},
             {testID:'discovery-kg-new-songs',label:'新歌速递',a11y:'酷狗新歌速递',icon:'flash-outline',active:accountFeature==='kg_new_songs',onPress:()=>setAccountFeature('kg_new_songs')},
           ];
         }
@@ -611,14 +616,14 @@ export function Discovery({
           {((platform==='wy'&&!wySignedIn)||(platform==='tx'&&!txSignedIn)||(platform==='kg'&&!kgSignedIn))&&openAccounts&&<Pressable testID={`discovery-login-prompt-${platform}`} accessibilityRole="button" onPress={openAccounts} style={{flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:14,paddingVertical:10,borderRadius:16,backgroundColor:softSurface}}>
             <Ionicons name="person-circle-outline" size={20} color={s.accent}/>
             <Text numberOfLines={1} style={{flex:1,color:s.ink,fontSize:12.5,fontWeight:'600'}}>
-              {platform==='wy'?'登录网易云解锁每日推荐、心动模式、私人FM与个人歌单':platform==='tx'?'登录 QQ 音乐解锁我喜欢、个人歌单与雷达推荐':'登录酷狗解锁每日推荐、我喜欢与个人歌单'}
+              {platform==='wy'?'登录网易云解锁每日推荐、心动模式、私人FM与个人歌单':platform==='tx'?'登录 QQ 音乐解锁每日推荐、猜你喜欢、我喜欢、个人歌单与雷达推荐':'登录酷狗解锁每日推荐、私人漫游、我喜欢、个人歌单与最近播放'}
             </Text>
             <Ionicons name="chevron-forward" size={15} color={s.subtle}/>
           </Pressable>}
         </View>;
       })()}
 
-      {/* Sollin NetEase horizontal rotating banner carousel (positioned below quick actions, above 风格化推荐) */}
+      {/* NetEase horizontal rotating banner carousel (positioned below quick actions, above 风格化推荐) */}
       {embedded&&platform==='wy'&&banners.length>0&&<View testID="netease-banner-carousel" style={{gap:8}}>
         <View style={[{borderRadius:18,overflow:'hidden',backgroundColor:softSurface},s.cardShadow]}>
           <ScrollView ref={bannerScroll} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32}
@@ -642,7 +647,7 @@ export function Discovery({
         </View>}
       </View>}
 
-      {/* Sollin 01-discover.png: 风格化推荐 section (shown on NetEase where public style tags belong) */}
+      {/* 风格化推荐 section (shown on NetEase where public style tags belong) */}
       {platform==='wy'&&<View style={{gap:10,paddingTop:2}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
           <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
@@ -794,7 +799,7 @@ export function Discovery({
     </View>
   </Modal>;
 
-  const overlays=<>{platformPickerSheet}<DownloadSubmissionModal services={services} report={downloadReport} onClose={()=>setDownloadReport(null)}/><TrackActions services={services} track={menuTrack} prefix="discovery" onClose={()=>setMenuTrack(null)}/><StyleRecommendationSheet services={services} visible={styleOpen} onClose={()=>setStyleOpen(false)} onOpenPlaylist={item=>{setStyleOpen(false);setPlatform('wy');setCategory(undefined);setTotal(undefined);setView({kind:'detail',id:item.id,title:item.title,rank:false,artwork:item.artwork,description:item.description,returnView:currentTabKind});}}/>{mvPlazaTab&&<MVPlazaModal services={services} visible initialTab={mvPlazaTab} onClose={()=>setMvPlazaTab(null)} onSelectMV={mv=>{setMvPlazaTab(null);setActiveMV(mv);}}/>}{activeMV&&<MVDetail services={services} platform={activeMV.platform} video={activeMV} onClose={()=>setActiveMV(null)}/>}<NeteasePodcastsModal services={services} visible={podcastsOpen} onClose={()=>setPodcastsOpen(false)}/><GlobalRadioModal services={services} visible={radioOpen} onClose={()=>setRadioOpen(false)}/><AudioMatchModal services={services} visible={audioMatchOpen} onClose={()=>setAudioMatchOpen(false)}/>{accountFeature&&<AccountFeatureSheet services={services} feature={accountFeature} onClose={()=>setAccountFeature(null)} onOpenAccounts={openAccounts} onOpenPlaylist={(plat,pl)=>{setPlatform(plat);openCollection(pl,false,currentTabKind);}} onOpenArtist={(plat,ar)=>setNestedCollection({platform:plat,kind:'artist',collection:ar,returnLabel:'返回发现'})} onOpenAlbum={(plat,al)=>setNestedCollection({platform:plat,kind:'album',collection:al,returnLabel:'返回发现'})} onOpenMV={mv=>setActiveMV(mv)}/>}{nestedCollection&&<Discovery services={services} initialCollection={nestedCollection} onClose={()=>setNestedCollection(null)}/>}</>;
+  const overlays=<>{platformPickerSheet}<DownloadSubmissionModal services={services} report={downloadReport} onClose={()=>setDownloadReport(null)}/><TrackActions services={services} track={menuTrack} prefix="discovery" onClose={()=>setMenuTrack(null)}/><StyleRecommendationSheet services={services} visible={styleOpen} onClose={()=>setStyleOpen(false)} onOpenPlaylist={item=>{setStyleOpen(false);setPlatform('wy');setCategory(undefined);setTotal(undefined);setView({kind:'detail',id:item.id,title:item.title,rank:false,artwork:item.artwork,description:item.description,returnView:currentTabKind});}}/>{mvPlazaTab&&<MVPlazaModal services={services} visible initialTab={mvPlazaTab} onClose={()=>setMvPlazaTab(null)} onSelectMV={mv=>{setMvPlazaTab(null);setActiveMV(mv);}}/>}{activeMV&&<MVDetail services={services} platform={activeMV.platform} video={activeMV} onClose={()=>setActiveMV(null)}/>}<NeteasePodcastsModal services={services} visible={podcastsOpen} onClose={()=>setPodcastsOpen(false)}/><GlobalRadioModal services={services} visible={radioOpen} onClose={()=>setRadioOpen(false)}/><AudioMatchModal services={services} visible={audioMatchOpen} onClose={()=>setAudioMatchOpen(false)}/>{accountFeature&&<AccountFeatureSheet services={services} feature={accountFeature} onClose={()=>setAccountFeature(null)} onSwitchFeature={next=>setAccountFeature(next)} onOpenAccounts={openAccounts} onOpenPlaylist={(plat,pl)=>{setPlatform(plat);openCollection(pl,false,currentTabKind);}} onOpenArtist={(plat,ar)=>setNestedCollection({platform:plat,kind:'artist',collection:ar,returnLabel:'返回发现'})} onOpenAlbum={(plat,al)=>setNestedCollection({platform:plat,kind:'album',collection:al,returnLabel:'返回发现'})} onOpenMV={mv=>setActiveMV(mv)}/>}{nestedCollection&&<Discovery services={services} initialCollection={nestedCollection} onClose={()=>setNestedCollection(null)}/>}</>;
   if(embedded)return <><View style={{flex:1}}>{content}</View>{overlays}</>;
   return <>{!initialCollection&&<View style={{marginBottom:18}}>{button('发现 · 分类 · 排行榜 · 歌单导入',()=>setOpen(true))}</View>}<Modal visible={open} animationType="slide" onRequestClose={close}>{content}{overlays}</Modal></>;
 }

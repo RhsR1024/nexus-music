@@ -9,13 +9,13 @@ import {trackKey,type Track} from '../domain/track.ts';
 import {currentEntry} from '../domain/queue.ts';
 import type {MatchCandidate} from '../providers/crossPlatformMatcher.ts';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 
 const platformNames={wy:'网易',tx:'QQ',kw:'酷我',kg:'酷狗',mg:'咪咕'};
 const duration=(track:Track)=>track.durationMs===undefined?'时长未知':`${Math.floor(track.durationMs/60000)}:${String(Math.floor(track.durationMs/1000)%60).padStart(2,'0')}`;
 
 export function MatchModal({services,track,onClose,inline=false}:{services:Services;track:Track|null;onClose:()=>void;inline?:boolean}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance),pending=useRef(new AbortController()),version=useRef(0);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance),pending=useRef(new AbortController()),version=useRef(0);
   const [items,setItems]=useState<readonly MatchCandidate[]>([]),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   useSyncExternalStore(services.library.subscribe,services.library.getSnapshot);
   const [query,setQuery]=useState(''),[page,setPage]=useState(1);

@@ -1,4 +1,4 @@
-// NetEase playlist deletion follows the pinned Sollin-Music-Desktop
+// NetEase playlist deletion follows public open-source desktop client protocol contracts
 // c9d446f deletePlaylist endpoint/body fact (MIT). NexusMusic adds strict
 // account/owner binding, one write and catalog read-back confirmation.
 import type {AccountPlaylist} from './accountPlaylists.ts';

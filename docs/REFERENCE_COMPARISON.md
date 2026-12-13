@@ -469,4 +469,20 @@ Youmi 是 `7DaysMax/Youmi-Music-IOS` 的 fork 且未声明许可证；其网易�
 | `wtfdelphia-lx-music-mobile` `6624ab5` | WY/TX/KG/KW/MG五个provider均有榜单目录与按榜单ID取歌曲列表的方法 | `src/utils/musicSdk/{wy,tx,kg,kw,mg}/leaderboard.js`：WY `getBoardsData/getList` 110/168；TX 99/224；KG 76/185；KW 98/200；MG 145/218 | 当前 `getBoards()` 返回 `topList`/`boardList` 常量；动态目录请求/解析路径存在于模块中，但部分调用段落注释，不能据此声称运行时会动态取目录。各 `getList(bangid,page)` 是列表请求路径 |
 | `Cymusic` `bf0d469` | QQ `getTopLists()` 获取目录，`getTopListDetail(topListItem)` 读取歌曲详情 | `src/helpers/userApi/getMusicSource.ts:235,151` | 单平台实例，补充目录和详情分离的明确调用示例 |
 
-本次核对的是少量代表项目的接口/架构入口，不按具体榜单值逐一打开；没有复制参考实现，也没有把任何参考代码当成Sollin行为证据。音枢未来可按provider与榜单ID建立可复用目录、详情分页、错误/空态契约；平台API可用性、账号条件、许可与实现差异仍需独立审查。
+本次核对的是少量代表项目的接口/架构入口，不按具体榜单值逐一打开；没有复制参考实现，也没有把任何参考代码当成目标应用行为证据。音枢未来可按provider与榜单ID建立可复用目录、详情分页、错误/空态契约；平台API可用性、账号条件、许可与实现差异仍需独立审查。
+
+## 2026-12-13 Coda 0.1.6（`575e364`）与五平台插件发现页推荐能力洁净室核对
+
+本次参考本地拉取的 `Wow-CaiCai/Coda` 固定提交 `575e364`（2026-12-12 `发布：0.1.6`）及其官方在线插件索引 `https://cdn.jsdelivr.net/gh/GJY1026/coda-plugins@main/index.json`（含 `qq`、`netease`、`kugou`、`qishui`、`bodian` 五个 `1.0.1` 插件包），**仅提取公开官方协议端点、字段结构与发现页快捷入口能力清单，未复制任何源码、脚本、签名服务或依赖**（`coda-plugins` 中波点/汽水等组件含 AGPL-3.0 协议，严禁源码移植；汽水插件中的明文 HTTP 第三方签名服务 `http://103.236.75.83:8899/sign` 按音枢安全红线严格禁止调用或发送用户 Cookie）。
+
+| 平台 | Coda 0.1.6 推荐/首页核心能力 | 音枢核对结果与采纳动作（全部原创 TypeScript，iOS/Android 共享） |
+| --- | --- | --- |
+| 网易云（`wy`） | 每日推荐、私人漫游、雷达、推荐歌单、曲库/历史/云盘/专辑/歌手/MV | 音枢已有 15 项完整快捷栏，保持不变并补齐 `forceRefresh` 透传 |
+| QQ 音乐（`tx`） | 每日 30 首（`aiDissInfo dirid=202`）、猜你喜欢（`MbTrackRadioSvr id=99`）、雷达电台、首页推荐、推荐歌单、新歌 | 发现页补齐至 8 项固定顺序：**每日推荐、猜你喜欢、我喜欢、个人歌单、雷达推荐、新歌推荐、推荐歌单、个性首页**；`每日推荐` 支持官方 Skills 密钥（`a.y.qq.com/discover/daily-mix`）与账号 Cookie 每日 30 首（`dirid=202`）双通道；独立拆分日推/猜你喜欢/雷达通道缓存，修复重登/配对覆盖 `qqDailyKey` 与单曲缺 `media_mid` 整批失败 |
+| 酷狗音乐（`kg`） | 每日推荐、私人漫游（`/v2/personal_recommend`）、播放历史（`/playhistory/v1/get_songs`）、推荐歌单（`/v2/special_recommend`）、新歌、曲库 | 复用音枢既有酷狗网关 MD5 签名（MIT `MakcRe/KuGouMusicApi` 归属不变）原创实现私人漫游、最近播放与推荐歌单读取，发现页从 4 项扩充至 7 项：**每日推荐、私人漫游、我喜欢、个人歌单、最近播放、推荐歌单、新歌速递** |
+| 波点音乐（`bodian`） | 潮趣日推、私人 FM、推荐歌单、榜单、个人曲库 | 音枢 `BodianDiscoverSection` 已有完整 7 项快捷栏 + 推荐歌单/榜单，无需改动 |
+| 汽水音乐（`qishui`） | 汽水推荐、连续推荐/电台、官方榜单、个人曲库 | 仅采用官方公开免签名 HTTPS 端点 `POST https://api.qishui.com/luna/pc/discover`（修复原 GET 404 导致官方榜单缺失）与 `POST https://api.qishui.com/luna/pc/discover/mix`（`sub_channel_id=0` 官方推荐歌单），绝不引入第三方明文签名代理；发现页快捷栏补齐至 5 项：**汽水推荐、随心电台、喜欢的歌、我的歌单、最近播放** |
+
+- **双端同构边界**：全部新增协议解析、缓存隔离与 UI 快捷入口均位于共享 `src/` 层，iOS 与 Android 双端零差异共享，无新增原生依赖。
+- **验收方式**：以 `npm run check`（`tsc --noEmit` + 全量单元测试，含 `tests/discovery-daily-alignment.test.ts`）验证协议签名、容错降级、通道隔离、重登凭据保留与快捷栏顺序；真实登录后各平台实网表现仍需真机实登复验。
+

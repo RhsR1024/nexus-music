@@ -1,4 +1,4 @@
-// Artist Detail view rendered inside the Player sheet (matching NexusMusic's Sollin visual tokens).
+// Artist Detail view rendered inside the Player sheet (matching NexusMusic's shared surface tokens).
 // Supports multi-artist selection, hot songs with live playback indicator, albums with inline album
 // tracklist drill-down, and similar artists with stack navigation.
 
@@ -16,7 +16,7 @@ import { TrackActions } from './TrackActions.tsx';
 import { TrackPlaybackIndicator, useTrackPlaybackState } from './TrackPlaybackIndicator.tsx';
 import { Text } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 
 const PLATFORM_LABELS: Readonly<Record<OnlinePlatform, string>> = {
   wy: '网易云',
@@ -46,7 +46,7 @@ export function ArtistDetailView({
   onPlayTracks?: (tracks: readonly Track[], index: number) => void;
 }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const trackPlayback = useTrackPlaybackState(services);
 
   const [stack, setStack] = useState<readonly ResolvedArtistTarget[]>(() =>

@@ -724,28 +724,105 @@ export class QishuiProvider {
     return out;
   }
 
-  /** Official public PC charts (`/luna/pc/discover`) & chart tracks (`/luna/pc/charts/{id}`). */
+  private pcPost(path: string, query: Record<string, string | number>, payload: Record<string, unknown>, signal: AbortSignal, cookieHeader?: string) {
+    return this.http(
+      queryURL(`https://api.qishui.com${path}`, {
+        aid: '386088',
+        app_name: 'luna_pc',
+        device_platform: 'windows',
+        version_code: '30030000',
+        region: 'cn',
+        ...query,
+      }),
+      {
+        method: 'POST',
+        credentials: 'omit',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'User-Agent': LUNA_PC_UA,
+          ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+        },
+        body: JSON.stringify(payload),
+      },
+      signal,
+    );
+  }
+
+  /** Official public PC recommended playlists (`POST /luna/pc/discover/mix`). */
+  async fetchRecommendedPlaylists(signal: AbortSignal, cookieHeader?: string): Promise<readonly QishuiCloudPlaylistSummary[]> {
+    throwIfAborted(signal);
+    const res = row(
+      await this.pcPost(
+        '/luna/pc/discover/mix',
+        {},
+        { block_type: 'discover_playlist_mix', exposure_radio_list: [], sub_channel_id: 0 },
+        signal,
+        cookieHeader,
+      ),
+    );
+    const blocks = list(res.inner_block ?? row(res.data).inner_block);
+    const out: QishuiCloudPlaylistSummary[] = [];
+    const seen = new Set<string>();
+    for (const rawBlock of blocks) {
+      const block = row(rawBlock);
+      for (const rawRes of list(block.resources)) {
+        const resItem = row(rawRes);
+        const entity = row(resItem.entity ?? resItem);
+        const pl = row(entity.playlist ?? (resItem.type === 'playlist' ? resItem : null));
+        const id = text(pl.id).trim();
+        const title = text(pl.public_title ?? pl.title ?? pl.name).trim();
+        if (!id || !/^\d{5,30}$/.test(id) || !title || seen.has(id)) continue;
+        seen.add(id);
+        const artwork = cover(pl.url_cover ?? pl.cover_url) || undefined;
+        const trackCount = num(pl.count_tracks ?? pl.track_count);
+        out.push({ id, title, ...(artwork && safePublicURL(artwork) ? { artwork } : {}), trackCount, isFavorite: false });
+        if (out.length >= 24) return out;
+      }
+    }
+    return out;
+  }
+
+  /** Official public PC charts (`POST /luna/pc/discover`) & chart tracks (`GET /luna/pc/charts/{id}`). */
   async fetchCharts(signal: AbortSignal): Promise<readonly QishuiChartSummary[]> {
     throwIfAborted(signal);
-    const res = row(await this.pcGet('/luna/pc/discover', {}, signal));
+    const res = row(await this.pcPost('/luna/pc/discover', {}, {}, signal));
     const blocks = list(res.blocks ?? row(res.data).blocks);
     const out: QishuiChartSummary[] = [];
     const seen = new Set<string>();
+    const pushChart = (id: string, title: string, artworkRaw: unknown, rawTracks: unknown[]) => {
+      if (!id || !/^\d{5,30}$/.test(id) || !title || seen.has(id)) return;
+      seen.add(id);
+      const artwork = cover(artworkRaw) || undefined;
+      const previewTracks = rawTracks
+        .map(t => {
+          const item = row(t);
+          const inner = row(row(item.entity).track ?? item.track ?? item);
+          return qishuiTrackFromRaw(inner);
+        })
+        .filter((t): t is Track => !!t)
+        .slice(0, 3);
+      out.push({ id, title, ...(artwork && safePublicURL(artwork) ? { artwork } : {}), previewTracks });
+    };
     for (const b of blocks) {
       const block = row(b);
+      if (text(block.type) === 'discover_top_song_list') {
+        for (const rawInner of list(block.inner_block)) {
+          const inner = row(rawInner);
+          if (text(inner.type) !== 'discover_track_top_list') continue;
+          const id = text(inner.inner_block_id ?? inner.id).replace(/^0+/, '');
+          const title = text(inner.title ?? inner.name).trim();
+          const resources = list(inner.resources);
+          const firstArt = row(row(row(resources[0]).entity).track).album;
+          pushChart(id, title, inner.url_cover ?? inner.cover_url ?? row(firstArt).url_cover, resources);
+        }
+      }
       for (const rawChart of list(block.resources ?? block.charts ?? block.items)) {
         const entity = row(row(rawChart).entity ?? rawChart);
         const chart = row(entity.chart ?? entity.rank ?? entity);
-        const id = text(chart.id);
-        const title = text(chart.title ?? chart.name);
-        if (!id || !title || seen.has(id)) continue;
-        seen.add(id);
-        const artwork = cover(chart.url_cover ?? chart.cover_url) || undefined;
-        const previewTracks = list(chart.tracks)
-          .map(t => qishuiTrackFromRaw(row(t)))
-          .filter((t): t is Track => !!t)
-          .slice(0, 3);
-        out.push({ id, title, ...(artwork && safePublicURL(artwork) ? { artwork } : {}), previewTracks });
+        const id = text(chart.id).trim();
+        const title = text(chart.title ?? chart.name).trim();
+        pushChart(id, title, chart.url_cover ?? chart.cover_url, list(chart.tracks));
       }
     }
     return out;
@@ -753,14 +830,23 @@ export class QishuiProvider {
 
   async fetchChartTracks(chartId: string, signal: AbortSignal): Promise<readonly Track[]> {
     throwIfAborted(signal);
-    const res = row(await this.pcGet(`/luna/pc/charts/${encodeURIComponent(chartId)}`, {}, signal));
-    const rawTracks = list(res.tracks ?? row(res.chart).tracks ?? row(res.data).tracks);
+    const res = row(
+      await this.pcGet(
+        `/luna/pc/charts/${encodeURIComponent(chartId)}`,
+        { app_name: 'luna_pc', device_platform: 'windows', version_code: '30030000', region: 'cn' },
+        signal,
+      ),
+    );
+    const chartObj = row(res.chart);
+    const rawTracks = list(chartObj.track_ranks ?? res.tracks ?? chartObj.tracks ?? row(res.data).tracks);
     return rawTracks
       .map(item => {
+        const entry = row(item);
+        const inner = entry.track ?? item;
         try {
-          return qishuiTrack(item);
+          return qishuiTrack(inner);
         } catch {
-          return qishuiTrackFromRaw(row(item));
+          return qishuiTrackFromRaw(row(inner));
         }
       })
       .filter((t): t is Track => !!t);

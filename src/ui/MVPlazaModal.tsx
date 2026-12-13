@@ -10,7 +10,7 @@ import { Cover } from './Cover.tsx';
 import { videoDuration } from './MVDetail.tsx';
 import { Text } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 
 export type MVPlazaTab = 'all' | 'latest' | 'top';
 
@@ -38,7 +38,7 @@ export function MVPlazaModal({
   onSelectMV: (mv: VideoItem) => void;
 }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 

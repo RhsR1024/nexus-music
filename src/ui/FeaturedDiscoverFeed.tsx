@@ -7,7 +7,7 @@ import type { VideoItem } from '../providers/videos.ts';
 import { Cover } from './Cover.tsx';
 import { Text } from './Typography.tsx';
 import { useTheme } from './theme.tsx';
-import { sollinTokens } from './tokens.ts';
+import { surfaceTokens } from './tokens.ts';
 
 function formatPlayCount(n?: number) {
   if (n === undefined || !Number.isFinite(n)) return '';
@@ -246,7 +246,7 @@ export function FeaturedDiscoverFeed({
   onOpenSongShelf: (title: string, tracks: readonly Track[]) => void;
 }) {
   const theme = useTheme();
-  const s = sollinTokens(theme.mode, theme.palette.accent, theme.appearance);
+  const s = surfaceTokens(theme.mode, theme.palette.accent, theme.appearance);
   const softSurface = s.dark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.50)';
   const chipBg = s.dark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.68)';
 

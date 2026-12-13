@@ -12,7 +12,7 @@ import {LocalAudioLibrary} from './LocalAudioLibrary.tsx';
 import {TrackListModal} from './TrackListModal.tsx';
 import {TrackActions,type AdditionalTrackAction} from './TrackActions.tsx';
 import {useTheme,useThemedStyles,type Theme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 import {Fragment,useEffect,useMemo,useState,useSyncExternalStore} from 'react';
 import {historyTimestamp} from '../domain/historyPresentation.ts';
 import {Alert, Pressable, StyleSheet, View} from 'react-native';
@@ -39,7 +39,7 @@ export function LibraryHome({
   openAccounts:()=>void;
   bottomInset?:number;
 }){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const styles=useThemedStyles(makeStyles);
   const library=useSyncExternalStore(services.library.subscribe,services.library.getSnapshot);
   const playbackStats=useSyncExternalStore(services.playbackStats.subscribe,services.playbackStats.getSnapshot);
@@ -114,7 +114,7 @@ export function LibraryHome({
   const playPrimaryInk=s.dark?'#1F191C':'#FFFFFF';
 
   return <View style={{gap:12,paddingBottom:bottomInset}}>
-    {/* Sollin 277-library.png: Display title + 3 coral circular action buttons */}
+    {/* Library header: Display title + 3 coral circular action buttons */}
     <View style={styles.header}>
       <View style={{flex:1}}>
         <Text accessibilityRole="header" accessibilityLabel="我的音乐库" style={styles.title}>音乐库</Text>
@@ -127,7 +127,7 @@ export function LibraryHome({
       </View>
     </View>
 
-    {/* Sollin 277-library.png: Iconic dark frosted glass Daily Recommendation calendar card */}
+    {/* Dark frosted glass Daily Recommendation calendar card */}
     {!playlist&&<View testID={dailyTracks.length>0?'local-recommendations':undefined} style={styles.dailySection}>
       <View style={styles.dailyTopRow}>
         <Pressable accessibilityRole="button" accessibilityLabel="每日推荐" onPress={()=>{if(dailyTracks.length)setDailyExpanded(value=>!value);else openAccounts();}} style={styles.dailyCalendarWrap}>
@@ -258,7 +258,7 @@ export function LibraryHome({
       {button('全部歌曲与批量管理',()=>setListOpen(true))}
     </View>}
 
-    {/* Frameless Sollin song rows with QualityBadge (Sollin q98_music_library_favorite_one) */}
+    {/* Frameless song rows with QualityBadge */}
     {tracks.slice(0,visibleCount).map((track,index)=><Fragment key={playlist?.entries[index]?.id??`${index}-${track.origin.id}`}>
       {tab==='history'&&(index===0||historyTimestamp(library.history[index]?.playedAt).day!==historyTimestamp(library.history[index-1]?.playedAt).day)&&<View style={styles.historyDayRow}><View style={styles.historyDayDot}/><Text testID={`history-day-${index}`} accessibilityRole="header" style={styles.historyDay}>{historyTimestamp(library.history[index]?.playedAt).day}</Text></View>}
       <View testID={tab==='history'?`history-item-${index}`:undefined} style={tab==='history'?styles.historyRow:styles.trackRow}>
@@ -327,7 +327,7 @@ export function LibraryHome({
 }
 
 const makeStyles=(theme:Theme)=>{
-  const s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const soft=s.dark?'rgba(255,255,255,0.08)':'rgba(255,255,255,0.46)';
   const segTrack=s.dark?'rgba(255,255,255,0.06)':'rgba(255,255,255,0.34)';
   const segActive=s.dark?'rgba(255,255,255,0.16)':'rgba(255,255,255,0.82)';

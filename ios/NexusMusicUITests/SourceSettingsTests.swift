@@ -4532,7 +4532,7 @@ final class SourceSettingsTests: XCTestCase {
     let delete=app.buttons["删除歌单"];reach(delete);delete.tap();app.alerts.buttons["删除"].tap()
     XCTAssertFalse(lxmcPlaylist().exists)
   }
-  // Batch 4: the device-only playlist system (Sollin E-1247–E-1251). Runs on a
+  // Batch 4: the device-only playlist system. Runs on a
   // real imported audio file: default 我喜欢的（仅本机）always present and
   // undeletable, creating prompts the device-only declaration, the local
   // picker excludes the default and closes on submit, deletion happens with
@@ -4735,7 +4735,7 @@ final class SourceSettingsTests: XCTestCase {
   }
 
   // Batch 6 real-source acceptance: two live public songs saved offline, the
-  // task page multi-select (Sollin E-1300) with batch actions, and the record
+  // task page multi-select with batch actions, and the record
   // versus file separation (E-1303). Downloads may finish before navigation,
   // so the settled-state wait tolerates either outcome and cleanup runs
   // through the actual single-row path. Opt-in: real network and LX source.
@@ -5040,7 +5040,7 @@ final class SourceSettingsTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["暂无已下载音频"].waitForExistence(timeout:10));image("Real offline storage cleaned")
   }
 
-  // Batch 6 App acceptance for the task multi-select itself (Sollin E-1300,
+  // Batch 6 App acceptance for the task multi-select itself,
   // E-1301): the 120-second fixture audio keeps each download mid-flight for
   // tens of seconds, so 批量暂停, 批量取消 and 批量重试 run against two
   // genuinely active tasks and settle to completed payloads. The live test
@@ -9207,7 +9207,7 @@ final class SourceSettingsTests: XCTestCase {
     XCTAssertTrue(close.isHittable);close.tap();XCTAssertTrue(waitForGone(close,timeout:5),"Fixed close handle remains reachable after reopening")
   }
 
-  func testSollinFullVisualAudit() throws {
+  func testAppFullVisualAudit() throws {
     let app=XCUIApplication();app.launch()
     let dismiss=app.buttons["player-drag-handle"].firstMatch
     if dismiss.waitForExistence(timeout:2) {
@@ -9230,7 +9230,7 @@ final class SourceSettingsTests: XCTestCase {
       }
     }
 
-    // Reset theme to Light + Blush so screenshots match Sollin default light blush palette
+    // Reset theme to Light + Blush so screenshots match the default light blush palette
     openSettings(app,page:"theme")
     let lightTheme=app.descendants(matching:.any).matching(NSPredicate(format:"label == %@","浅色")).firstMatch
     if lightTheme.waitForExistence(timeout:5) && lightTheme.isHittable { lightTheme.tap() }

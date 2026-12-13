@@ -10,14 +10,14 @@ import {File,Paths} from 'expo-file-system';
 import type {SourceHealth,HealthStatus} from '../providers/sourceHealth.ts';
 import type {Quality} from '../domain/quality.ts';
 import {useTheme} from './theme.tsx';
-import {sollinTokens} from './tokens.ts';
+import {surfaceTokens} from './tokens.ts';
 
 const labels:Record<HealthStatus,string>={pending:'等待检查',initializing:'初始化独立诊断会话','init-error':'诊断初始化失败',searching:'搜索测试曲目',resolving:'解析地址',probing:'检查媒体响应',header:'媒体头已识别',unrecognized:'响应未识别为媒体','http-error':'服务器状态错误','network-error':'响应获取失败',timeout:'检查超时','invalid-url':'地址无效','redirect-error':'重定向被拒绝','range-error':'分段响应无效',cancelled:'已取消','not-ready':'音源未就绪',unsupported:'未声明所选档位','search-error':'平台搜索暂不可用','no-song':'未找到测试歌曲','url-error':'未取得有效地址','source-changed':'音源已变化，请重新检查'};
 const busy=new Set<HealthStatus>(['pending','initializing','searching','resolving','probing']);
 const names={wy:'网易云',tx:'QQ音乐',kw:'酷我',kg:'酷狗',mg:'咪咕'};
 
 export function SourceHealthModal({health,ids,visible,onClose}:{health:SourceHealth;ids:readonly string[];visible:boolean;onClose:()=>void}){
-  const theme=useTheme(),s=sollinTokens(theme.mode,theme.palette.accent,theme.appearance);
+  const theme=useTheme(),s=surfaceTokens(theme.mode,theme.palette.accent,theme.appearance);
   const state=useSyncExternalStore(health.subscribe,health.getSnapshot);
   const [keyword,setKeyword]=useState(''),[mode,setMode]=useState<'basic'|'common'|'all'>('common'),[error,setError]=useState('');
   useEffect(()=>()=>health.cancel(),[health]);

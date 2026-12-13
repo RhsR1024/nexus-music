@@ -212,7 +212,7 @@ export function GlobalRadioModal({
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <View style={[styles.root, { paddingTop: insets.top + 6, paddingBottom: insets.bottom }]}>
-        {/* Top bar matching Sollin Global Radio dark-teal aesthetic */}
+        {/* Top bar using Global Radio dark-teal aesthetic */}
         <View style={styles.header}>
           <Pressable accessibilityRole="button" accessibilityLabel="关闭全球电台" onPress={onClose} style={styles.iconBtn}>
             <Ionicons name="chevron-back" size={22} color="#EBF4F6" />

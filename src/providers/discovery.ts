@@ -220,7 +220,7 @@ export class DiscoveryProvider {
   }
   async banners(platform:OnlinePlatform,signal:AbortSignal):Promise<readonly NeteaseBanner[]>{
     if(platform!=='wy')return [];
-    // Align with Sollin's NetEase discover banners (clientType=pc returns single-song, album, playlist, and activity banners).
+    // Official NetEase discover banners (clientType=pc returns single-song, album, playlist, and activity banners).
     const raw=row(await this.http('https://music.163.com/api/v2/banner/get?clientType=pc',{credentials:'omit',headers:{'User-Agent':DESKTOP_UA,Referer:'https://music.163.com/'}},signal));
     if(raw.code!==200||!Array.isArray(raw.banners))throw new Error('轮播图响应无效');
     const parsed:NeteaseBanner[]=[];
