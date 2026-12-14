@@ -569,6 +569,9 @@ export function Discovery({
             {testID:'discovery-wy-sub-artists',label:'收藏歌手',a11y:'网易云收藏歌手',icon:'people-outline',active:accountFeature==='wy_sub_artists',onPress:()=>setAccountFeature('wy_sub_artists')},
             {testID:'discovery-wy-sub-albums',label:'收藏专辑',a11y:'网易云收藏专辑',icon:'disc-outline',active:accountFeature==='wy_sub_albums',onPress:()=>setAccountFeature('wy_sub_albums')},
             {testID:'discovery-wy-sub-mvs',label:'收藏MV',a11y:'网易云收藏MV',icon:'videocam-outline',active:accountFeature==='wy_sub_mvs',onPress:()=>setAccountFeature('wy_sub_mvs')},
+            {testID:'discovery-popular-artists',label:'热门歌手',a11y:'热门歌手',icon:'mic-outline',active:view.kind==='artists',onPress:()=>{setCategory(undefined);setView({kind:'artists'});}},
+            {testID:'discovery-new-albums',label:'新碟首发',a11y:'新碟首发',icon:'disc-outline',active:view.kind==='albums',onPress:()=>{setCategory(undefined);setView({kind:'albums'});}},
+            {label:'歌单导入',a11y:'展开歌单导入',icon:'albums-outline',active:tools,onPress:()=>setTools(value=>!value)},
           ];
         }else if(platform==='wy'){
           shortcuts=[

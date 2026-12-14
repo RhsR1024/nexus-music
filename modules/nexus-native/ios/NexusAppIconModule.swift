@@ -51,9 +51,40 @@ public final class NexusAppIconModule: Module {
       self.changing = true
       let inLiveContainer = self.isLiveContainer
       var attempt = 0
+      var settled = false
+      var watchdog: DispatchWorkItem?
+      func finish(_ action: () -> Void) {
+        guard !settled else { return }
+        settled = true
+        watchdog?.cancel()
+        watchdog = nil
+        self.changing = false
+        action()
+      }
+      let timeout = DispatchWorkItem {
+        guard !settled else { return }
+        if UIApplication.shared.alternateIconName == name {
+          finish {
+            if let name {
+              promise.resolve(name)
+            } else {
+              promise.resolve()
+            }
+          }
+          return
+        }
+        NSLog("NexusAppIcon setIcon timed out waiting for system icon service name=%@", name ?? "<primary>")
+        finish {
+          promise.reject("APP_ICON_TIMEOUT", "系统图标服务响应超时，请稍后重试。")
+        }
+      }
+      watchdog = timeout
+      DispatchQueue.main.asyncAfter(deadline: .now() + 20.0, execute: timeout)
       func applyIcon() {
+        guard !settled else { return }
         UIApplication.shared.setAlternateIconName(name) { error in
           DispatchQueue.main.async {
+            guard !settled else { return }
             if let error {
               let systemError = error as NSError
               NSLog("NexusAppIcon setIcon failed domain=%@ code=%ld liveContainer=%d description=%@", systemError.domain, systemError.code, inLiveContainer ? 1 : 0, systemError.localizedDescription)
@@ -68,24 +99,26 @@ public final class NexusAppIconModule: Module {
                 DispatchQueue.main.asyncAfter(deadline: .now() + Double(attempt) * 0.75, execute: applyIcon)
                 return
               }
-              self.changing = false
-              if inLiveContainer {
-                promise.reject("APP_ICON_LIVECONTAINER", "当前运行在 LiveContainer 容器中，iOS 桌面图标由宿主管理，不支持应用内直接修改。请在 LiveContainer 中长按「音枢」→「设置」更换自定义图标，或独立侧载安装后即可在此切换。")
-                return
+              finish {
+                if inLiveContainer {
+                  promise.reject("APP_ICON_LIVECONTAINER", "当前运行在 LiveContainer 容器中，iOS 桌面图标由宿主管理，不支持应用内直接修改。请在 LiveContainer 中长按「音枢」→「设置」更换自定义图标，或独立侧载安装后即可在此切换。")
+                  return
+                }
+                promise.reject("APP_ICON_FAILED", "系统未能切换应用图标（\(systemError.domain) \(systemError.code)），请重试。")
               }
-              promise.reject("APP_ICON_FAILED", "系统未能切换应用图标（\(systemError.domain) \(systemError.code)），请重试。")
               return
             }
-            self.changing = false
             // A successful completion means the system accepted this exact
             // request. `alternateIconName` can briefly retain the previous value
             // in the same process (observed while restoring the primary icon on
             // the iOS simulator), so do not turn that read-back lag into a stale
             // selected state. A later snapshot still reads the system value.
-            if let name {
-              promise.resolve(name)
-            } else {
-              promise.resolve()
+            finish {
+              if let name {
+                promise.resolve(name)
+              } else {
+                promise.resolve()
+              }
             }
           }
         }

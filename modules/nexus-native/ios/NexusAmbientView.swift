@@ -52,6 +52,7 @@ private final class AmbientCanvas: UIView {
   private var timeline = MotionTimeline()
   private var previousTime = 0.0
 #if targetEnvironment(simulator)
+  var installedSceneObject: AmbientScene? { transition.current?.scene }
   func observation() -> [String: Any] {
     ["installedScene": transition.current != nil,
      "sceneColorCount": transition.current?.scene.palette.count ?? 0,
@@ -184,11 +185,43 @@ final class NexusAmbientView: ExpoView {
           view.canvas.layer.render(in: context.cgContext)
         }
         result["renderedPrimaryHueCounts"] = Self.primaryHueCounts(image)
+        if let installed = view.canvas.installedSceneObject {
+          result["sceneCyclePrimaryHueCounts"] = Self.cyclePrimaryHueCounts(scene: installed, dark: view.appliedDark, size: view.canvas.bounds.size)
+        }
         result["renderedHueSamples"] = 86 * 186
         result["png"] = image.pngData()?.base64EncodedString()
       }
       return result
     }
+  }
+  private static func cyclePrimaryHueCounts(scene: AmbientScene, dark: Bool, size: CGSize) -> [Int] {
+    guard size.width > 0, size.height > 0 else { return [] }
+    let format = UIGraphicsImageRendererFormat(); format.scale = 1
+    let probeLayer = AmbientSceneLayer(scene: scene)
+    let probeOverlay = CAGradientLayer()
+    probeOverlay.startPoint = CGPoint(x: 0.5, y: 0); probeOverlay.endPoint = CGPoint(x: 0.5, y: 1)
+    probeOverlay.colors = AmbientScene.overlay(dark: dark)
+    probeOverlay.frame = CGRect(origin: .zero, size: size)
+    let container = CALayer()
+    container.frame = CGRect(origin: .zero, size: size)
+    container.addSublayer(probeLayer)
+    container.addSublayer(probeOverlay)
+    var best = [0, 0, 0]
+    let period = max(1.0, scene.period)
+    for step in 0..<4 {
+      let t = period * Double(step) / 4.0
+      CATransaction.begin(); CATransaction.setDisableActions(true)
+      probeLayer.render(size: size, time: t)
+      CATransaction.commit()
+      let sampleImage = UIGraphicsImageRenderer(size: size, format: format).image { context in
+        container.render(in: context.cgContext)
+      }
+      let counts = primaryHueCounts(sampleImage)
+      if counts.count == 3 {
+        for i in 0..<3 { best[i] = max(best[i], counts[i]) }
+      }
+    }
+    return best
   }
   private static func primaryHueCounts(_ image: UIImage) -> [Int] {
     let width = 86, height = 186

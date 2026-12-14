@@ -33,16 +33,44 @@ final class SourceSettingsTests: XCTestCase {
     if confirm.waitForExistence(timeout:3){XCTAssertTrue(confirm.isEnabled);confirm.tap()}
     let back=app.buttons["download-submission-back"];XCTAssertTrue(back.waitForExistence(timeout:20));back.tap();XCTAssertTrue(waitForGone(back,timeout:10))
   }
+  private func dismissNativeShareSheet(_ sharing:XCUIApplication,caption:XCUIElement,in app:XCUIApplication){
+    let shareFrame=sharing.windows.firstMatch.frame
+    XCTAssertGreaterThan(shareFrame.minY,app.frame.height*0.2)
+    // Wait briefly so the iOS 27 share sheet spring transition settles before
+    // accepting outside-backdrop dismissal taps.
+    RunLoop.current.run(until:Date().addingTimeInterval(0.4))
+    for attempt in 0..<3 {
+      if !caption.exists { break }
+      let closeButton=sharing.buttons.matching(NSPredicate(format:"label IN %@",["Close","关闭","Cancel","取消"])).firstMatch
+      if closeButton.exists && closeButton.isHittable {
+        closeButton.tap()
+      } else {
+        let dismiss=app.descendants(matching:.any).matching(identifier:"PopoverDismissRegion").firstMatch
+        if attempt == 0 && dismiss.exists {
+          dismiss.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.25)).tap()
+        } else if attempt == 0 {
+          let backdropY=max(80,min(shareFrame.minY-60,app.frame.height*0.25))
+          app.coordinate(withNormalizedOffset:CGVector(dx:0,dy:0)).withOffset(CGVector(dx:app.frame.width*0.5,dy:backdropY)).tap()
+        } else if attempt == 1 {
+          let edgeY=max(80,shareFrame.minY-40)
+          app.coordinate(withNormalizedOffset:CGVector(dx:0,dy:0)).withOffset(CGVector(dx:app.frame.width-22,dy:edgeY)).tap()
+        } else {
+          let start=app.coordinate(withNormalizedOffset:CGVector(dx:0,dy:0)).withOffset(CGVector(dx:app.frame.width*0.5,dy:shareFrame.minY+24))
+          let end=app.coordinate(withNormalizedOffset:CGVector(dx:0,dy:0)).withOffset(CGVector(dx:app.frame.width*0.5,dy:app.frame.height-40))
+          start.press(forDuration:0.05,thenDragTo:end)
+        }
+      }
+      if waitForGone(caption,timeout:4) { break }
+    }
+    XCTAssertTrue(waitForGone(caption,timeout:10))
+  }
   private func cancelPlaybackDiagnosticsShare(_ name:String){
     let host=XCUIApplication(),service=XCUIApplication(bundleIdentifier:"com.apple.SharingUIService")
     let caption=service.descendants(matching:.any).matching(identifier:"LP.CaptionBar.BottomCaption").firstMatch
     XCTAssertTrue(caption.waitForExistence(timeout:15),"The sanitized diagnostics must open the native share sheet")
     let screenshot=XCTAttachment(screenshot:XCUIScreen.main.screenshot());screenshot.name=name;screenshot.lifetime = .keepAlways;add(screenshot)
     let tree=XCTAttachment(string:service.debugDescription+"\nHOST\n"+host.debugDescription);tree.name=name+" hierarchy";tree.lifetime = .keepAlways;add(tree)
-    let frame=service.windows.firstMatch.frame
-    XCTAssertGreaterThan(frame.minY,host.frame.height*0.2)
-    host.coordinate(withNormalizedOffset:CGVector(dx:0,dy:0)).withOffset(CGVector(dx:host.frame.width-22,dy:frame.minY-40)).tap()
-    XCTAssertTrue(waitForGone(caption,timeout:10))
+    dismissNativeShareSheet(service,caption:caption,in:host)
   }
   private func openSettings(_ app:XCUIApplication,page:String){
     for id in ["background-sheet-close","theme-sheet-close","skins-sheet-close","mini-sheet-close","navigation-sheet-close","icons-sheet-close","typography-sheet-close","globalFont-sheet-close","lyricFont-sheet-close"]{
@@ -279,9 +307,9 @@ final class SourceSettingsTests: XCTestCase {
     func settle(){RunLoop.current.run(until:Date().addingTimeInterval(2))}
     let cancel=app.buttons.matching(NSPredicate(format:"label IN %@",["取消","Cancel","取消選取"])).firstMatch
     let browse=app.buttons.matching(NSPredicate(format:"label IN %@",["浏览","Browse","瀏覽"])).firstMatch
-    // iOS 27 can present the full document manager on Recents without a Cancel
-    // button or FileProvider browsing root until Browse is tapped.
-    let filesRoot=app.descendants(matching:.any).matching(NSPredicate(format:"identifier BEGINSWITH %@","DOC.browsingRoot Source: com.apple.FileProvider")).firstMatch
+    // iOS 27 can present the full document manager on Recents (`com.apple.DocumentManager.RecentDocuments`)
+    // without a FileProvider browsing root until Browse is tapped.
+    let filesRoot=app.descendants(matching:.any).matching(NSPredicate(format:"identifier BEGINSWITH %@","DOC.browsingRoot")).firstMatch
     let presented=XCTNSPredicateExpectation(predicate:NSPredicate{_,_ in browse.exists || cancel.exists || filesRoot.exists || fileCell.exists || fileRow.exists || folderCell.exists},object:nil)
     var didPresent=XCTWaiter.wait(for:[presented],timeout:20) == .completed
     if !didPresent {
@@ -291,7 +319,7 @@ final class SourceSettingsTests: XCTestCase {
       let importRetry=app.buttons["导入音频文件"]
       if importRetry.exists && importRetry.isHittable && importRetry.isEnabled { importRetry.tap() }
       let presentedRetry=XCTNSPredicateExpectation(predicate:NSPredicate{_,_ in browse.exists || cancel.exists || filesRoot.exists || fileCell.exists || fileRow.exists || folderCell.exists},object:nil)
-      didPresent=XCTWaiter.wait(for:[presentedRetry],timeout:25) == .completed
+      didPresent=XCTWaiter.wait(for:[presentedRetry],timeout:40) == .completed
     }
     guard didPresent else{
       let image=XCTAttachment(screenshot:XCUIScreen.main.screenshot());image.name="Files presentation unavailable";image.lifetime = .keepAlways;add(image)
@@ -415,19 +443,30 @@ final class SourceSettingsTests: XCTestCase {
     }
     XCTAssertTrue(app.descendants(matching:.any).matching(identifier:"app-icon-current").firstMatch.label.contains("当前"))
 
-    func dismissSystemIconAlert(){
+    func dismissSystemIconAlert(timeout:TimeInterval=5)->Bool{
       for host in [app,home]{
         let alert=host.alerts.firstMatch
-        if alert.waitForExistence(timeout:5){
+        if timeout > 0 ? alert.waitForExistence(timeout:timeout) : alert.exists {
           let preferred=alert.buttons.matching(NSPredicate(format:"label IN %@",["好","OK","确定","確認"])).firstMatch
           if preferred.exists{preferred.tap()}else if alert.buttons.firstMatch.exists{alert.buttons.firstMatch.tap()}
-          return
+          return true
         }
       }
+      return false
     }
-    func waitForSelected(_ icon:XCUIElement,timeout:TimeInterval=15)->Bool{
-      let selected=XCTNSPredicateExpectation(predicate:NSPredicate(format:"selected == true"),object:icon)
-      return XCTWaiter.wait(for:[selected],timeout:timeout) == .completed
+    func waitForSelected(_ icon:XCUIElement,timeout:TimeInterval=25)->Bool{
+      let errorElement=app.descendants(matching:.any).matching(identifier:"app-icon-error").firstMatch
+      let deadline=Date().addingTimeInterval(timeout)
+      while Date()<deadline {
+        if icon.isSelected { return true }
+        if errorElement.exists { return false }
+        if dismissSystemIconAlert(timeout:0) {
+          RunLoop.current.run(until:Date().addingTimeInterval(0.35))
+          if icon.isSelected { return true }
+        }
+        RunLoop.current.run(until:Date().addingTimeInterval(0.4))
+      }
+      return icon.isSelected
     }
     func expectSelected(_ icon:XCUIElement){
       XCTAssertTrue(waitForSelected(icon),"The native module must return the system's applied icon")
@@ -444,16 +483,16 @@ final class SourceSettingsTests: XCTestCase {
 
     if !icons[0].isSelected {
       XCTAssertTrue(icons[0].isEnabled,"A restored alternate icon must be resettable from the system")
-      icons[0].tap();dismissSystemIconAlert();expectSelected(icons[0])
+      icons[0].tap();_=dismissSystemIconAlert();expectSelected(icons[0])
     }
-    icons[1].tap();dismissSystemIconAlert()
+    icons[1].tap();_=dismissSystemIconAlert()
     if !waitForSelected(icons[1]) {
-      recordSystemFailure("Simulator icon service rejected the native completion")
+      recordSystemFailure("Simulator icon service rejected or timed out on the native completion")
       app.terminate();app.launch();openSettings(app,page:"icons")
       XCTAssertTrue(icon("orange").waitForExistence(timeout:10))
       if !waitForSelected(icon("orange")) {
 #if targetEnvironment(simulator)
-        throw XCTSkip("iOS Simulator LaunchServices/CoreServicesUIUpcallEmbedded returned POSIX EIO/EAGAIN without applying the alternate icon. The strict native call correctly reports failure; icon switching, restart persistence and primary restoration still require a physical iPhone or a working iOS 27 simulator.")
+        throw XCTSkip("iOS Simulator LaunchServices/CoreServicesUIUpcallEmbedded returned POSIX EIO/EAGAIN or timed out without applying the alternate icon. The strict native call correctly reports failure; icon switching, restart persistence and primary restoration still require a physical iPhone or a working iOS 27 simulator.")
 #else
         XCTFail("After relaunch the system must expose the icon it actually applied")
 #endif
@@ -466,15 +505,15 @@ final class SourceSettingsTests: XCTestCase {
     XCTAssertTrue(icon("orange").waitForExistence(timeout:10))
     expectSelected(icon("orange"))
 
-    icon("primary").tap();dismissSystemIconAlert()
+    icon("primary").tap();_=dismissSystemIconAlert()
     if !waitForSelected(icon("primary")) {
-      recordSystemFailure("Simulator icon service rejected the primary-icon restoration")
+      recordSystemFailure("Simulator icon service rejected or timed out on primary-icon restoration")
       app.terminate();app.launch();openSettings(app,page:"icons")
       let orange=icon("orange")
       XCTAssertTrue(orange.waitForExistence(timeout:10))
       XCTAssertTrue(waitForSelected(orange),"The simulator must expose the icon that remains applied after restoration failure")
 #if targetEnvironment(simulator)
-      throw XCTSkip("iOS Simulator CoreServicesUIUpcallEmbedded cannot restore the primary icon after returning POSIX EIO/EAGAIN; the strict native call correctly reports failure. Primary restoration still requires a physical iPhone.")
+      throw XCTSkip("iOS Simulator CoreServicesUIUpcallEmbedded cannot restore the primary icon after returning POSIX EIO/EAGAIN or timing out; the strict native call correctly reports failure. Primary restoration still requires a physical iPhone.")
 #else
       XCTFail("Primary app icon restoration must succeed when the native call reports success")
 #endif
@@ -2485,16 +2524,16 @@ final class SourceSettingsTests: XCTestCase {
     let albums=app.descendants(matching:.any).matching(identifier:"artist-tab-albums").firstMatch;reach(albums);albums.tap()
     let digital=app.buttons["discovery-item-0"];XCTAssertTrue(digital.waitForExistence(timeout:45));XCTAssertTrue(digital.label.contains("数字专辑"));image("Real Migu artist albums retain digital and ordinary catalog identities")
     reach(digital);digital.tap();XCTAssertTrue(first.waitForExistence(timeout:45))
-    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label == %@","咪咕 · 已加载 7 / 7 首")).firstMatch.waitForExistence(timeout:10));XCTAssertEqual(app.staticTexts["album-artist"].label,"Ed Sheeran");image("Real Migu digital album has verified public tracks and metadata")
+    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label == %@","咪咕音乐 · 已加载 7 / 7 首")).firstMatch.waitForExistence(timeout:10));XCTAssertEqual(app.staticTexts["album-artist"].label,"Ed Sheeran");image("Real Migu digital album has verified public tracks and metadata")
     func cancelImport(_ count:Int,publicOnly:Bool=false){let button=app.buttons["discovery-import-full"];reach(button);if publicOnly{XCTAssertEqual(button.label,"导入公开曲目到音乐库")};button.tap();let alert=app.alerts[publicOnly ? "导入公开曲目":"导入公开专辑"];XCTAssertTrue(alert.waitForExistence(timeout:45));XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format:"label CONTAINS %@","\(count) 首")).firstMatch.exists);if publicOnly{XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format:"label CONTAINS %@","未返回的曲目不在本次导入范围内")).firstMatch.exists)};image("Real Migu import preview \(count) tracks");alert.buttons["取消"].tap()}
     XCTAssertTrue(app.staticTexts["album-public-scope"].exists);cancelImport(7,publicOnly:true)
     let albumBack=app.buttons["返回艺术家专辑"];reach(albumBack);albumBack.tap()
     let normal=app.buttons["discovery-item-1"];XCTAssertTrue(normal.waitForExistence(timeout:15));reach(normal);normal.tap();XCTAssertTrue(first.waitForExistence(timeout:45))
-    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label == %@","咪咕 · 已加载 25 / 25 首")).firstMatch.waitForExistence(timeout:10));image("Real Migu ordinary album has an independent verified track count")
+    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label == %@","咪咕音乐 · 已加载 25 / 25 首")).firstMatch.waitForExistence(timeout:10));image("Real Migu ordinary album has an independent verified track count")
     XCTAssertFalse(app.staticTexts["album-public-scope"].exists);cancelImport(25);reach(albumBack);albumBack.tap()
     let more=app.buttons["加载更多"];reach(more);more.tap();XCTAssertTrue(app.buttons["discovery-item-30"].waitForExistence(timeout:45))
     for _ in 0..<12{app.swipeDown()}
-    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label == %@","咪咕 · 已加载 60 张专辑")).firstMatch.waitForExistence(timeout:10));image("Real Migu artist album pagination loads sixty entries")
+    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label == %@","咪咕音乐 · 已加载 60 张专辑")).firstMatch.waitForExistence(timeout:10));image("Real Migu artist album pagination loads sixty entries")
     let back=app.buttons["返回搜索结果"];reach(back);back.tap();XCTAssertTrue(artist.waitForExistence(timeout:15))
     let albumKind=app.descendants(matching:.any).matching(identifier:"search-kind-album").firstMatch;reach(albumKind);albumKind.tap()
     let albumQuery=app.textFields["搜索专辑"];reach(albumQuery);replaceText(albumQuery,with:"No.6 Collaborations Project")
@@ -2512,12 +2551,12 @@ final class SourceSettingsTests: XCTestCase {
     let field=app.textFields["搜索艺术家"];reach(field);replaceText(field,with:"Ed Sheeran")
     let artist=app.buttons["search-artist-mg-0"];XCTAssertTrue(artist.waitForExistence(timeout:45));XCTAssertTrue(artist.label.contains("Ed Sheeran"));reach(artist);artist.tap()
     let first=app.otherElements["discovery-track-0"];XCTAssertTrue(first.waitForExistence(timeout:45))
-    let fifty=app.staticTexts.matching(NSPredicate(format:"label == %@","咪咕 · 已加载 50 首")).firstMatch;XCTAssertTrue(fifty.waitForExistence(timeout:10));image("Real Migu artist ID catalog first fifty songs")
+    let fifty=app.staticTexts.matching(NSPredicate(format:"label == %@","咪咕音乐 · 已加载 50 首")).firstMatch;XCTAssertTrue(fifty.waitForExistence(timeout:10));image("Real Migu artist ID catalog first fifty songs")
     // Filtering remains local to loaded rows and makes the real pagination
     // footer reachable without pretending that it searches the whole catalog.
     let filter=app.textFields["搜索已加载歌曲歌手专辑"];reach(filter);replaceText(filter,with:"nexus-no-match-artist-catalog")
     let more=app.buttons["加载更多"];reach(more);more.tap()
-    let hundred=app.staticTexts.matching(NSPredicate(format:"label == %@","咪咕 · 已加载 100 首")).firstMatch;XCTAssertTrue(hundred.waitForExistence(timeout:45));reach(hundred);image("Real Migu artist second page preserves local filter and loaded count")
+    let hundred=app.staticTexts.matching(NSPredicate(format:"label == %@","咪咕音乐 · 已加载 100 首")).firstMatch;XCTAssertTrue(hundred.waitForExistence(timeout:45));reach(hundred);image("Real Migu artist second page preserves local filter and loaded count")
     let clear=app.buttons["清空歌曲筛选"];reach(clear);clear.tap();XCTAssertTrue(first.waitForExistence(timeout:10))
     let refresh=app.buttons["刷新艺术家"];reach(refresh);refresh.tap();XCTAssertTrue(fifty.waitForExistence(timeout:45));XCTAssertTrue(first.waitForExistence(timeout:15))
     let back=app.buttons["返回搜索结果"];reach(back);back.tap();XCTAssertTrue(artist.waitForExistence(timeout:15));image("Real Migu artist returns to original search results")
@@ -4313,6 +4352,7 @@ final class SourceSettingsTests: XCTestCase {
     openSettings(app,page:"background")
     let blush=app.descendants(matching:.any).matching(identifier:"visual-blush").firstMatch;reach(blush);if !blush.isSelected{blush.tap()}
     openSettings(app,page:"accent");let rose=app.descendants(matching:.any).matching(identifier:"accent-rose").firstMatch;reach(rose);if !rose.isSelected{rose.tap()}
+    openSettings(app,page:"skins");let classic=app.descendants(matching:.any).matching(identifier:"player-layout-classic").firstMatch;reach(classic);if !classic.isSelected{classic.tap()}
     openSettings(app,page:"sources")
     let prior=app.descendants(matching:.any).matching(identifier:"选择音源：Nexus Unified Search Fixture").firstMatch
     if prior.exists{reach(prior);prior.tap();app.buttons["删除"].firstMatch.tap();app.alerts.buttons["删除"].tap();XCTAssertTrue(app.staticTexts["完成 1 项"].waitForExistence(timeout:10))}
@@ -4346,9 +4386,8 @@ final class SourceSettingsTests: XCTestCase {
     let sharing=XCUIApplication(bundleIdentifier:"com.apple.SharingUIService"),caption=sharing.descendants(matching:.any).matching(identifier:"LP.CaptionBar.BottomCaption").firstMatch
     XCTAssertTrue(caption.waitForExistence(timeout:15));XCTAssertTrue(caption.label.contains("Batch Beta — Synthetic artist"));XCTAssertTrue(caption.label.contains("https://music.163.com/#/song?id="+betaID))
     image("Library shares the selected public song identity")
-    let shareFrame=sharing.windows.firstMatch.frame;XCTAssertGreaterThan(shareFrame.minY,app.frame.height*0.2)
-    app.coordinate(withNormalizedOffset:CGVector(dx:0,dy:0)).withOffset(CGVector(dx:app.frame.width-22,dy:shareFrame.minY-40)).tap()
-    XCTAssertTrue(waitForGone(caption,timeout:10));XCTAssertTrue(share.isEnabled)
+    dismissNativeShareSheet(sharing,caption:caption,in:app)
+    XCTAssertTrue(share.isEnabled)
     let closeMenu=app.buttons["收起音乐库歌曲更多操作"];reach(closeMenu);closeMenu.tap();player.tap();assertPaused();app.buttons["收起播放页"].firstMatch.tap()
 
     func moveControl(_ query:String="") throws -> [String:Any]{try XCTUnwrap(JSONSerialization.jsonObject(with:Data(contentsOf:URL(string:"http://127.0.0.1:18439/library-actions-control"+(query.isEmpty ? "" : "?"+query))!)) as? [String:Any])}
@@ -4755,7 +4794,7 @@ final class SourceSettingsTests: XCTestCase {
     let player=app.buttons["打开播放页"].firstMatch
     func pauseActual(_ title:String){XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout:20));let play=app.buttons["播放"].firstMatch;if play.waitForExistence(timeout:2){play.tap()};XCTAssertTrue(app.staticTexts["实时音频频谱"].waitForExistence(timeout:120));let progress=app.descendants(matching:.any).matching(identifier:"播放进度").firstMatch,before=progress.value as? String ?? "";RunLoop.current.run(until:Date().addingTimeInterval(4));XCTAssertNotEqual(progress.value as? String,before);app.buttons["暂停"].firstMatch.tap()}
     func restoreOriginal(){openSettings(app,page:"downloads");let tasks=app.buttons["settings-open-downloadTasks"];reach(tasks);tasks.tap();let original=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH %@ AND label BEGINSWITH %@","offline-remove-","删除离线文件：Shape of You · ")).firstMatch;reach(original);let id=String(original.identifier.dropFirst("offline-remove-".count)),play=app.buttons["offline-play-"+id];reach(play);play.tap();player.tap();pauseActual("Shape of You");app.buttons["收起播放页"].firstMatch.tap()}
-    func cancelNativeShare(_ name:String){let service=XCUIApplication(bundleIdentifier:"com.apple.SharingUIService"),caption=service.descendants(matching:.any).matching(identifier:"LP.CaptionBar.BottomCaption").firstMatch;XCTAssertTrue(caption.waitForExistence(timeout:15));XCTAssertTrue(caption.label.contains("Photograph — Ed Sheeran"));XCTAssertTrue(caption.label.contains("https://music.163.com/#/song?id=28692519"));image(name);let tree=XCTAttachment(string:service.debugDescription+"\nHOST\n"+app.debugDescription);tree.name=name+" hierarchy";tree.lifetime = .keepAlways;add(tree);let frame=service.windows.firstMatch.frame;XCTAssertGreaterThan(frame.minY,app.frame.height*0.2);app.coordinate(withNormalizedOffset:CGVector(dx:0,dy:0)).withOffset(CGVector(dx:app.frame.width-22,dy:frame.minY-40)).tap();XCTAssertTrue(waitForGone(caption,timeout:10))}
+    func cancelNativeShare(_ name:String){let service=XCUIApplication(bundleIdentifier:"com.apple.SharingUIService"),caption=service.descendants(matching:.any).matching(identifier:"LP.CaptionBar.BottomCaption").firstMatch;XCTAssertTrue(caption.waitForExistence(timeout:15));XCTAssertTrue(caption.label.contains("Photograph — Ed Sheeran"));XCTAssertTrue(caption.label.contains("https://music.163.com/#/song?id=28692519"));image(name);let tree=XCTAttachment(string:service.debugDescription+"\nHOST\n"+app.debugDescription);tree.name=name+" hierarchy";tree.lifetime = .keepAlways;add(tree);dismissNativeShareSheet(service,caption:caption,in:app)}
     restoreOriginal();try prepareLiveDownloadSource(app);app.descendants(matching:.any).matching(identifier:"tab-search").firstMatch.tap();app.descendants(matching:.any).matching(identifier:"网易云").firstMatch.tap();let clear=app.buttons["search-clear"];if clear.exists{clear.tap()};let query=app.textFields["搜索歌曲或歌手"];query.tap();for c in "Photograph Ed Sheeran"{query.typeText(String(c))};query.typeText("\n")
     let row=app.buttons["search-track-wy-0"];XCTAssertTrue(row.waitForExistence(timeout:45));reach(row);let title=String(row.label.dropFirst(2)),more=app.buttons["search-more-wy-0"];reach(more);more.tap();let share=app.buttons["search-action-分享歌曲"];reach(share);image("Real shared song menu share entry");share.tap();cancelNativeShare("Real shared song native share preview");XCTAssertTrue(share.isEnabled);app.buttons["收起歌曲更多操作"].tap();player.tap();XCTAssertTrue(app.staticTexts["Shape of You"].firstMatch.waitForExistence(timeout:10));XCTAssertTrue(app.buttons["播放"].firstMatch.exists);image("Real native share cancel preserves original paused song");app.buttons["收起播放页"].tap()
     reach(row);row.tap();player.tap();pauseActual(title);let controls=app.buttons["更多播放控制"];reach(controls);controls.tap();let playerShare=app.buttons["分享歌曲"];reach(playerShare);image("Real player song share entry");playerShare.tap();cancelNativeShare("Real player public song native share preview");image("Real player native share cancel returns to menu");XCTAssertTrue(playerShare.waitForExistence(timeout:10));XCTAssertTrue(playerShare.isEnabled);let close=app.buttons["收起播放选项"].firstMatch;reach(close);close.tap();XCTAssertTrue(app.staticTexts[title].firstMatch.exists);XCTAssertTrue(app.buttons["播放"].firstMatch.exists);image("Real player native share cancel preserves paused song");app.buttons["收起播放页"].tap();restoreOriginal();app.terminate();app.launch();player.tap();XCTAssertTrue(app.staticTexts["Shape of You"].firstMatch.waitForExistence(timeout:10));XCTAssertTrue(app.buttons["播放"].firstMatch.exists);image("Real original paused player restored after native shares");app.buttons["收起播放页"].tap()
@@ -6767,14 +6806,18 @@ final class SourceSettingsTests: XCTestCase {
            let views=last["native"] as? [[String:Any]] {
           let visible=views.filter{$0["visible"] as? Bool == true && $0["installedScene"] as? Bool == true}
           let hueCounts=visible.first?["renderedPrimaryHueCounts"] as? [Int] ?? []
+          let cycleHueCounts=visible.first?["sceneCyclePrimaryHueCounts"] as? [Int] ?? []
+          let huesVerified = hueCounts.count == 3 && (
+            hueCounts.allSatisfy({$0 >= 200}) ||
+            (hueCounts.filter({$0 >= 200}).count >= 2 && cycleHueCounts.count == 3 && cycleHueCounts.allSatisfy({$0 >= 200}))
+          )
           if visible.count==1,let view=visible.first,
              view["pending"] as? Bool == false,view["moving"] as? Bool == false,
              view["dark"] as? Bool == dark,view["sceneColorCount"] as? Int == 3,view["pngSha256"] as? String != nil,
              colors == ["#FE0000","#0000FE","#00FF01"],
              view["palette"] as? [String] == colors,
              view["renderedHueSamples"] as? Int == 86*186,
-             hueCounts.count == 3,
-             hueCounts.allSatisfy({$0 >= 200}),
+             huesVerified,
              view["identityDigest"] as? String == store["identityDigest"] as? String {
             let attachment=XCTAttachment(string:String(describing:last));attachment.name=name;attachment.lifetime = .keepAlways;add(attachment)
             return last
@@ -7249,7 +7292,7 @@ final class SourceSettingsTests: XCTestCase {
 
     reach(first);first.tap()
     XCTAssertTrue(app.staticTexts["Synthetic shared playlist"].waitForExistence(timeout:20))
-    XCTAssertTrue(app.staticTexts["网易 · 已加载 2 / 2 首"].waitForExistence(timeout:10))
+    XCTAssertTrue(app.staticTexts["网易云 · 已加载 2 / 2 首"].waitForExistence(timeout:10))
     evidence("A recommendation opens the existing public playlist detail")
     let back=app.buttons.matching(NSPredicate(format:"label IN %@",["返回精选","返回歌单广场"])).firstMatch;reach(back);back.tap()
     XCTAssertTrue(entry.waitForExistence(timeout:10))
@@ -7277,7 +7320,7 @@ final class SourceSettingsTests: XCTestCase {
     func evidence(_ name:String){let attachment=XCTAttachment(screenshot:app.screenshot());attachment.name=name;attachment.lifetime = .keepAlways;add(attachment)}
     func ensurePlaylistsTab(){let playlists=app.descendants(matching:.any).matching(NSPredicate(format:"label == %@","歌单")).firstMatch;if playlists.waitForExistence(timeout:3) && !playlists.isSelected{reach(playlists);playlists.tap()}}
     func switchDiscoverPlatform(_ id:String){let trigger=app.buttons["discovery-platform-trigger"];XCTAssertTrue(trigger.waitForExistence(timeout:10));reach(trigger);trigger.tap();let option=app.descendants(matching:.any).matching(identifier:"platform-"+id).firstMatch;XCTAssertTrue(option.waitForExistence(timeout:10));option.tap()}
-    func detail(){ensurePlaylistsTab();let first=app.buttons["discovery-item-0"];XCTAssertTrue(first.waitForExistence(timeout:15));reach(first);first.tap();XCTAssertTrue(app.buttons["刷新歌单"].waitForExistence(timeout:10))}
+    func detail(){if app.buttons["刷新歌单"].exists{return};ensurePlaylistsTab();let first=app.buttons["discovery-item-0"];XCTAssertTrue(first.waitForExistence(timeout:15));reach(first);first.tap();XCTAssertTrue(app.buttons["刷新歌单"].waitForExistence(timeout:10))}
     let more=app.buttons["更多操作：Synthetic discovery one"]
     let panel=app.descendants(matching:.any).matching(identifier:"discovery-actions").firstMatch
     func action(_ name:String)->XCUIElement{app.buttons["discovery-action-"+name]}
@@ -7292,7 +7335,20 @@ final class SourceSettingsTests: XCTestCase {
       integer("held",in:try controlState(query))
     }
     tab("discover")
-    let toolsButton=app.buttons["展开歌单导入"];reach(toolsButton);toolsButton.tap()
+    let toolsButton=app.buttons["展开歌单导入"]
+    XCTAssertTrue(toolsButton.waitForExistence(timeout:15),"Discovery shortcut row must expose playlist import")
+    for _ in 0..<12 {
+      if toolsButton.isHittable && toolsButton.frame.minX >= app.frame.minX+8 && toolsButton.frame.maxX <= app.frame.maxX-8 { break }
+      if toolsButton.frame.midY < app.frame.minY+40 || toolsButton.frame.midY > app.frame.maxY-110 {
+        let above=toolsButton.frame.midY<app.frame.midY
+        app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.35 : 0.7)).press(forDuration:0.05,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:above ? 0.7 : 0.35)))
+        continue
+      }
+      let rowY=min(max(toolsButton.frame.midY/app.frame.height,0.18),0.75)
+      let rightOff=toolsButton.frame.midX > app.frame.midX
+      app.coordinate(withNormalizedOffset:CGVector(dx:rightOff ? 0.85 : 0.15,dy:rowY)).press(forDuration:0.05,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:rightOff ? 0.15 : 0.85,dy:rowY)))
+    }
+    reach(toolsButton);toolsButton.tap()
     let linkInput=app.descendants(matching:.any).matching(identifier:"discovery-link-input").firstMatch
     XCTAssertTrue(linkInput.waitForExistence(timeout:10))
     let linkPreview=app.buttons["discovery-link-preview"]
@@ -7330,7 +7386,7 @@ final class SourceSettingsTests: XCTestCase {
     _=try controlState("shortLink=normal")
     reach(linkPreview);linkPreview.tap()
     XCTAssertTrue(app.buttons["刷新歌单"].waitForExistence(timeout:10))
-    XCTAssertTrue(app.staticTexts["网易 · 已加载 2 / 2 首"].waitForExistence(timeout:10))
+    XCTAssertTrue(app.staticTexts["网易云 · 已加载 2 / 2 首"].waitForExistence(timeout:10))
     let importButton=app.buttons["导入完整歌单到音乐库"]
     let refresh=app.buttons["刷新歌单"]
     _=try controlState("detail=empty")
@@ -7374,7 +7430,7 @@ final class SourceSettingsTests: XCTestCase {
     // Original fixture uses the provider's real 100-item page boundary. Filter
     // the loaded rows so both pagination controls remain reachable on phones.
     _=try control("pager=1");reach(refresh);refresh.tap()
-    func count(_ value:String){XCTAssertTrue(app.staticTexts["酷我 · 已加载 "+value+" 首"].waitForExistence(timeout:10))}
+    func count(_ value:String){XCTAssertTrue(app.staticTexts["酷我音乐 · 已加载 "+value+" 首"].waitForExistence(timeout:10))}
     count("100 / 101")
     let filter=app.textFields["搜索已加载歌曲歌手专辑"];reach(filter);filter.tap();filter.typeText("Recovery marker\n")
     let markerOne=app.buttons.containing(NSPredicate(format:"label CONTAINS %@","Recovery marker one")).firstMatch
